@@ -9,19 +9,44 @@
     staff: { username: 'staff', password: 'staff', name: 'Ravi', prefix: 'Mr.' },
     hod: { username: 'manager', password: 'manager', name: 'Sunil', prefix: 'Mr.' },
     hr: { username: 'hr', password: 'hr', name: 'Priya', prefix: 'Ms.' },
+    fo_manager: { username: 'manager', password: 'manager', name: 'Amit', prefix: 'Mr.' },
+    captain: { username: 'captain', password: 'captain', name: 'Neha', prefix: 'Ms.' },
+    waiter: { username: 'waiter', password: 'waiter', name: 'Vikas', prefix: 'Mr.' },
+    kitchen: { username: 'kitchen', password: 'kitchen', name: 'Raju', prefix: 'Chef' },
   };
 
   const ROLE_ROUTES = {
     staff: 'staff/home',
     hod: 'hod/dashboard',
     hr: 'hr/dashboard',
+    fo_manager: 'restaurant/dashboard',
+    captain: 'captain/dashboard',
+    waiter: 'waiter/dashboard',
+    kitchen: 'kitchen/dashboard',
   };
 
   const SUBTITLES = {
     staff: '1Menus Digital Staff',
     hod: 'Manager',
     hr: 'HR Manager',
+    fo_manager: 'FO Manager',
+    captain: 'Captain',
+    waiter: 'Waiter',
+    kitchen: 'Kitchen',
   };
+
+  function normalizeRole(value) {
+    const role = String(value || '').trim().toLowerCase().replace(/\s*\([^)]*\)\s*/g, '').replace(/[\s-]+/g, '_');
+    const aliases = {
+      manager: 'hod',
+      staff_room_service: 'staff',
+      manager_room_service: 'hod',
+      hr_manager: 'hr',
+      'food_manager': 'fo_manager',
+      'front_office_manager': 'fo_manager',
+    };
+    return aliases[role] || role;
+  }
 
   function loadSession() {
     try {
@@ -74,7 +99,9 @@
 
   function getLoginFormValues() {
     const outletCode = document.getElementById('login-outlet-code')?.value?.trim() || '';
-    const role = document.getElementById('login-role')?.value || '';
+    const roleSelect = document.getElementById('login-role');
+    const selectedRole = roleSelect?.value || roleSelect?.selectedOptions?.[0]?.textContent;
+    const role = normalizeRole(selectedRole);
     const username = document.getElementById('login-username')?.value?.trim() || '';
     const password = document.getElementById('login-password')?.value || '';
     const autoLogin = !!document.getElementById('login-autologin')?.checked;
@@ -91,7 +118,7 @@
     setLoginError('');
 
     const { outletCode, role, username, password, autoLogin } = getLoginFormValues();
-    const expected = EXPECTED_USERS[role];
+    const expected = Object.prototype.hasOwnProperty.call(EXPECTED_USERS, role) ? EXPECTED_USERS[role] : null;
 
     // Prototype-friendly: if omitted, use a default outlet.
     const normalizedOutletCode = outletCode || '101';
@@ -100,7 +127,7 @@
       return;
     }
     if (!expected) {
-      setLoginError('Please select a valid role.');
+      setLoginError('Choose one of the available roles to continue.');
       return;
     }
 
@@ -150,6 +177,16 @@
     if (usernameEl && session.username) usernameEl.value = session.username;
   }
 
+  function fillDemoCredentials(role) {
+    const user = EXPECTED_USERS[role];
+    if (!user) return;
+    const usernameEl = document.getElementById('login-username');
+    const passwordEl = document.getElementById('login-password');
+    if (usernameEl) usernameEl.value = user.username;
+    if (passwordEl) passwordEl.value = user.password;
+    setLoginError('');
+  }
+
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-action="logout"]');
     if (!btn) return;
@@ -166,6 +203,11 @@
 
     const loginForm = document.getElementById('login-form');
     if (loginForm) loginForm.addEventListener('submit', loginSubmit);
+    const roleSelect = document.getElementById('login-role');
+    if (roleSelect) {
+      roleSelect.addEventListener('change', () => fillDemoCredentials(normalizeRole(roleSelect.value)));
+      fillDemoCredentials(normalizeRole(roleSelect.value));
+    }
 
     // If user requested auto-login, go straight to their dashboard.
     if (session?.autoLogin && ROLE_ROUTES[session.role]) {

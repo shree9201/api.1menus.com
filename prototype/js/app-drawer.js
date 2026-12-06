@@ -79,6 +79,60 @@
         { action: 'logout', icon: '⎋', label: 'Logout' },
       ],
     },
+    fo_manager: {
+      title: 'FO Manager',
+      subtitle: 'Restaurant ABC',
+      items: [
+        { nav: 'restaurant/dashboard', icon: '▦', label: 'Dashboard' },
+        { nav: 'restaurant/staff', icon: '👥', label: 'Staff' },
+        { nav: 'restaurant/tables', icon: '🪑', label: 'Tables' },
+        { nav: 'restaurant/categories', icon: '≡', label: 'Categories' },
+        { nav: 'restaurant/menu', icon: '🍽️', label: 'Menu' },
+        { nav: 'restaurant/orders', icon: '🧾', label: 'Orders' },
+        { nav: 'restaurant/billing', icon: '₹', label: 'Billing' },
+        { nav: 'restaurant/feedback', icon: '★', label: 'Feedback' },
+        { nav: 'restaurant/reports', icon: '📊', label: 'Reports' },
+        { nav: 'staff/home', icon: '🔁', label: 'Room Service' },
+        { action: 'logout', icon: '⎋', label: 'Logout' },
+      ],
+    },
+    captain: {
+      title: 'Captain',
+      subtitle: 'Outlet operations',
+      items: [
+        { nav: 'captain/dashboard', icon: '▦', label: 'Dashboard' },
+        { nav: 'captain/tables', icon: '🪑', label: 'Tables' },
+        { nav: 'captain/waiters', icon: '👥', label: 'Waiters' },
+        { nav: 'captain/orders', icon: '🧾', label: 'Orders' },
+        { nav: 'captain/billing', icon: '₹', label: 'Billing' },
+        { nav: 'captain/feedback', icon: '★', label: 'Feedback' },
+        { nav: 'staff/home', icon: '🔁', label: 'Room Service' },
+        { action: 'logout', icon: '⎋', label: 'Logout' },
+      ],
+    },
+    waiter: {
+      title: 'Waiter',
+      subtitle: 'Assigned tables',
+      items: [
+        { nav: 'waiter/dashboard', icon: '▦', label: 'Dashboard' },
+        { nav: 'waiter/tables', icon: '🪑', label: 'My Tables' },
+        { nav: 'waiter/orders', icon: '🧾', label: 'My Orders' },
+        { nav: 'waiter/billing', icon: '₹', label: 'Bill Requests' },
+        { nav: 'staff/home', icon: '🔁', label: 'Room Service' },
+        { action: 'logout', icon: '⎋', label: 'Logout' },
+      ],
+    },
+    kitchen: {
+      title: 'Kitchen',
+      subtitle: 'KOT operations',
+      items: [
+        { nav: 'kitchen/dashboard', icon: '🍳', label: 'New KOTs' },
+        { nav: 'kitchen/active', icon: '🔥', label: 'In Progress' },
+        { nav: 'kitchen/ready', icon: '✓', label: 'Ready' },
+        { nav: 'staff/home', icon: '🔁', label: 'Room Service' },
+        { action: 'logout', icon: '⎋', label: 'Logout' },
+      ],
+    },
   };
 
   const overlay = document.getElementById('app-drawer-overlay');

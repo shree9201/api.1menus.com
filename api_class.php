@@ -2262,19 +2262,22 @@ class api_class
 	}
 	public function sendFcm($deviceToken, $title, $message)
 	{
+		$apiKey =  $this->getAPIKeys('ONE_SIGNAL_PUSH_APP_ID');
 		$content = [
-			"app_id"		  => "e417d7b6-972d-4c33-9f70-3838e1fa17da",
+			"app_id"		  => $apiKey,
 			'contents'        => ['en' => $message],
 			'headings'        => ['en' => $title],
 			'include_subscription_ids' => [$deviceToken],
 			'target_channel'  => 'push',
-			'big_picture'     => 'https://1menus.com/media/config/logo_120222150201.png',
-			'small_icon'      => 'https://1menus.com/media/config/logo_120222150201.png',
-			'large_icon'      => 'https://1menus.com/media/config/logo_120222150201.png',
+			'big_picture'     => 'https://dashboard.1menus.com/app/b2b/assets/img/APP-LOGO_42_42.png',
+			//'small_icon'      => 'https://dashboard.1menus.com/app/b2b/assets/img/APP-LOGO_42_42.png',
+			//'large_icon'      => 'https://dashboard.1menus.com/app/b2b/assets/img/APP-LOGO_42_42.png',
 			'ios_badgeType'   => 'Increase',
 			'ios_badgeCount'  => 1,
 			'android_accent_color' => 'FF0000',
-			'data'            => ['title' => $title, 'message' => $message]
+			'buttons' => [['id' => 'view', 'text' => 'View Request Details', 'type' => 'ACTION_BUTTON_TEST', 'request_id' => 'TEST001']],
+			'data'            => ['title' => $title, 'message' => $message],
+
 		];
 		$notification_api_key =  $this->getAPIKeys('ONE_SIGNAL');
 		$notification_api_cookies = $this->getAPIKeys('ONE_SIGNAL_COOKIES');
@@ -2910,7 +2913,9 @@ class api_class
 				'updated_date' => date("Y-m-d H:i:s")
 			);
 			$this->db->update("update room_service_request set status='" . $status . "',  assigned='" . $assignedTo . "', updated_date='" . date("Y-m-d H:i:s") . "' where userId=" . $outletId . " and id=" . $requestId);
-
+			$requestDetails = array();
+			$requestDetails = $this->db->select("select * from room_service_request where userId=" . $outletId . " and id=" . $requestId);
+			$serviceName = $requestDetails[0]->title ? $requestDetails[0]->title : "";
 
 			// Insert into activity log
 			$activityArray = array(
@@ -2925,7 +2930,11 @@ class api_class
 				'created_date' => date("Y-m-d H:i:s")
 			);
 			$this->db->insert($activityArray, "room_service_request_activity");
-			$notificationDetails = $this->sendPushNotification($assignedTo, "Room (" . $roomId . ") Service status Update: " . $status, "The room service request (Code: $reqCode) for Room ID: $roomId. changed status to $status. Please check the app for details.");
+			$roomNumber = $this->db->select("select title from room_service_rooms where id=" . $roomId);
+			$roomNumber = $roomNumber[0]->title ? $roomNumber[0]->title : '';
+			$notificationTitle = "Room #" . $roomNumber . " – Request Updated";
+			$notificationMessage = "`" . $serviceName . "` request status is now in " . $status . ".";
+			$notificationDetails = $this->sendPushNotification($assignedTo, $notificationTitle, $notificationMessage);
 			$_REQUEST['outletId'] = $outletId;
 			$_REQUEST['requestId'] = $requestId;
 			$updatedDetails = $this->getRequestDetailsById($outletId, $requestId);
@@ -3352,7 +3361,11 @@ class api_class
 				$staffInfo = $getStaffInfo[0];
 				// send push notification to staff about onDutyFlag change
 				$notificationMessage = "Your on-duty status has been changed to: " . $onDutyFlag;
-				$this->sendPushNotification($staffId, "On-Duty Status Update", $notificationMessage);
+
+				$notificationTitle = "Staff On-Duty Status Update";
+				$notificationMessage = "Your on-duty status has been changed to: " . $onDutyFlag;
+
+				$this->sendPushNotification($staffId, $notificationTitle, $notificationMessage);
 			}
 			$responseArray = array('status' => 'true', 'value' => 'onDutyFlag updated successfully', 'onDutyFlag' => $onDutyFlag, 'info' => isset($staffInfo) ? $staffInfo : array());
 		}
@@ -4671,7 +4684,10 @@ class api_class
 			'status' => 'NEW'
 		), 'room_service_request_activity');
 
-		$notifications = $this->sendPushNotification($assignedId, $activityMessage, "New Room (" . $roomNumber . ") Service Request", "roomServiceRequest");
+		// $notificationTitle = "Room # . $roomNumber . " – New Request";
+		$notificationTitle = "Room #" . $roomNumber . " – New Request";
+		$notificationMessage = "`" . $name . "` service request has been created.";
+		$notifications = $this->sendPushNotification($assignedId, $notificationTitle, $notificationMessage);;
 		$returnArray = array(
 			'status' => true,
 			'value' => 'Room service request submitted successfully.',
@@ -5093,7 +5109,9 @@ class api_class
 			'comment' => $activityMessage,
 			'status' => 'NEW'
 		), 'room_service_request_activity');
-		$notifications = $this->sendPushNotification($assignedId, $activityMessage, 'New Room (' . $roomTitle . ') Food Order');
+		$notificationTitle = "Room #" . $roomNumber . " – New Request";
+		$notificationMessage = "'Food Request' request has been created successfully.";
+		$notifications = $this->sendPushNotification($assignedId, $notificationTitle, $notificationMessage);
 
 		$this->displayOutputJson(array(
 			'status' => true,
@@ -5104,6 +5122,104 @@ class api_class
 			'reqCode' => $reqCode,
 			'activityLogged' => is_numeric($activityId) && (int)$activityId > 0,
 			'notificationDetails' => $notifications
+		));
+	}
+
+
+	public function getAttractions()
+	{
+		$userIdValue = isset($_REQUEST['userId']) ? $_REQUEST['userId'] : (isset($_REQUEST['outletId']) ? $_REQUEST['outletId'] : '');
+		$userId = is_scalar($userIdValue) ? trim((string)$userIdValue) : '';
+		$categoryId = isset($_REQUEST['categoryId']) && is_scalar($_REQUEST['categoryId']) ? trim((string)$_REQUEST['categoryId']) : '';
+		if (!ctype_digit($userId) || (int)$userId <= 0) {
+			$this->displayOutputJson(array('status' => false, 'value' => 'A valid userId is required.'));
+		}
+		if ($categoryId !== '' && (!ctype_digit($categoryId) || (int)$categoryId <= 0)) {
+			$this->displayOutputJson(array('status' => false, 'value' => 'categoryId must be a positive integer.'));
+		}
+		$userValidation = $this->validateOutlet((int)$userId);
+		if (!isset($userValidation['status']) || !in_array($userValidation['status'], array(true, 'true'), true)) {
+			$this->displayOutputJson(array(
+				'status' => false,
+				'value' => isset($userValidation['value']) ? $userValidation['value'] : 'Invalid userId.'
+			));
+		}
+
+		$where = array("a.status='YES'", "c.status='YES'");
+		$where[] = 'a.userId=' . (int)$userId;
+		if ($categoryId !== '') {
+			$where[] = 'a.category_id=' . (int)$categoryId;
+		}
+		$sql = "SELECT a.*, c.title AS category_title, c.slug AS category_slug, c.icon AS category_icon, " .
+			"c.description AS category_description FROM nearby_attractions a " .
+			"INNER JOIN attraction_categories c ON c.id=a.category_id WHERE " . implode(' AND ', $where) .
+			" ORDER BY c.sq ASC, a.is_featured DESC, a.sq ASC, a.title ASC";
+		$attractions = $this->db->select($sql);
+
+		if (!is_array($attractions)) {
+			$this->displayOutputJson(array('status' => false, 'value' => 'Unable to retrieve attractions.'));
+		}
+
+		$categoriesById = array();
+		$attractionIds = array();
+		foreach ($attractions as $attraction) {
+			$categoryKey = (string)$attraction->category_id;
+			if (!isset($categoriesById[$categoryKey])) {
+				$categoriesById[$categoryKey] = array(
+					'id' => (int)$attraction->category_id,
+					'title' => $attraction->category_title,
+					'slug' => $attraction->category_slug,
+					'icon' => $attraction->category_icon,
+					'description' => $attraction->category_description
+				);
+			}
+			$attractionIds[] = (int)$attraction->id;
+		}
+
+		$imagesByAttraction = array();
+		if (count($attractionIds) > 0) {
+			$imageSql = "SELECT id, attraction_id, image_url, image_title, is_primary, sq FROM attraction_images " .
+				"WHERE status='YES' AND image_url<>'' AND attraction_id IN (" . implode(',', $attractionIds) . ") " .
+				"ORDER BY attraction_id ASC, is_primary DESC, sq ASC, id ASC";
+			$images = $this->db->select($imageSql);
+			if (!is_array($images)) {
+				$this->displayOutputJson(array('status' => false, 'value' => 'Unable to retrieve attraction images.'));
+			}
+			foreach ($images as $image) {
+				$imageAttractionId = (string)$image->attraction_id;
+				if (!isset($imagesByAttraction[$imageAttractionId])) {
+					$imagesByAttraction[$imageAttractionId] = array();
+				}
+				$imagesByAttraction[$imageAttractionId][] = $image;
+			}
+		}
+		foreach ($attractions as &$attraction) {
+			$attractionId = (string)$attraction->id;
+			$attraction->category = $categoriesById[(string)$attraction->category_id];
+			$attraction->images = isset($imagesByAttraction[$attractionId]) ? $imagesByAttraction[$attractionId] : array();
+			$attraction->primary_image = null;
+			if (count($attraction->images) > 0) {
+				$attraction->primary_image = $attraction->images[0]->image_url;
+			}
+			if (is_string($attraction->opening_hours) && $attraction->opening_hours !== '') {
+				$openingHours = json_decode($attraction->opening_hours, true);
+				if (json_last_error() === JSON_ERROR_NONE) {
+					$attraction->opening_hours = $openingHours;
+				}
+			}
+		}
+
+
+		$categories = array_values($categoriesById);
+		//$attractions = (object)$attractions;
+
+		$this->displayOutputJson(array(
+			'status' => true,
+			'value' => 'Attractions fetched successfully.',
+			'count' => count($attractions),
+			'categoryCount' => count($categories),
+			'categories' => $categories,
+			'attractions' => $attractions
 		));
 	}
 }

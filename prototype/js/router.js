@@ -22,6 +22,10 @@
     if (role === 'staff') return 'staff/home';
     if (role === 'hod') return 'hod/dashboard';
     if (role === 'hr') return 'hr/dashboard';
+    if (role === 'fo_manager') return 'restaurant/dashboard';
+    if (role === 'captain') return 'captain/dashboard';
+    if (role === 'waiter') return 'waiter/dashboard';
+    if (role === 'kitchen') return 'kitchen/dashboard';
     return null;
   }
 
@@ -236,6 +240,33 @@
       { nav: 'hr/training', label: 'Training', icon: '🎓' },
       { nav: 'hr/profile', label: 'Profile', icon: '👤' },
     ],
+    fo_manager: [
+      { nav: 'restaurant/dashboard', label: 'Home', icon: '🏠' },
+      { nav: 'restaurant/orders', label: 'Orders', icon: '🧾' },
+      { nav: 'restaurant/tables', label: 'Tables', icon: '▦' },
+      { nav: 'restaurant/billing', label: 'Bills', icon: '₹' },
+      { nav: 'restaurant/more', label: 'More', icon: '⋯', action: 'drawer' },
+    ],
+    captain: [
+      { nav: 'captain/dashboard', label: 'Home', icon: '🏠' },
+      { nav: 'captain/tables', label: 'Tables', icon: '▦' },
+      { nav: 'captain/orders', label: 'Orders', icon: '🧾' },
+      { nav: 'captain/billing', label: 'Bills', icon: '₹' },
+      { nav: 'captain/more', label: 'More', icon: '⋯', action: 'drawer' },
+    ],
+    waiter: [
+      { nav: 'waiter/dashboard', label: 'Home', icon: '🏠' },
+      { nav: 'waiter/tables', label: 'Tables', icon: '▦' },
+      { nav: 'waiter/orders', label: 'Orders', icon: '🧾' },
+      { nav: 'waiter/billing', label: 'Bills', icon: '₹' },
+      { nav: 'waiter/more', label: 'More', icon: '⋯', action: 'drawer' },
+    ],
+    kitchen: [
+      { nav: 'kitchen/dashboard', label: 'Queue', icon: '🍳' },
+      { nav: 'kitchen/active', label: 'Active', icon: '🔥' },
+      { nav: 'kitchen/ready', label: 'Ready', icon: '✓' },
+      { nav: 'kitchen/more', label: 'More', icon: '⋯', action: 'drawer' },
+    ],
   };
 
   function applyFooter(role, pageId) {
@@ -296,7 +327,7 @@
     const activeRole = currentRole;
 
     const footerStack = document.getElementById('app-footer-drawer');
-    const isAuthedRole = ['staff', 'hod', 'hr'].includes(activeRole);
+    const isAuthedRole = ['staff', 'hod', 'hr', 'owner', 'fo_manager', 'captain', 'waiter', 'kitchen'].includes(activeRole);
     const shouldShowFooter = isAuthedRole && pageId !== 'home';
     if (footerStack) {
       footerStack.style.display = shouldShowFooter ? 'block' : 'none';
