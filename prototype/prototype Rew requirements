@@ -4,4 +4,37 @@ Application name remainse same
 WE will introduces 3 main user roles
 1. Waiter
 2. Captain
-3. Manager
+3. Manager (FO_MANAGER)
+4. Kitchen
+
+Scope and functionality access for Each User Role
+
+Manager will have full access for given set of operations 
+As a restaurant manager, i can see and add, edit, deactivate Waiter,Captorn for restaurant / outlet
+As a restaurant manager, i can manage Food Category and Menu Items along with rate changes etc
+As a restaurant manager, I can see Assigned  / alocate a Tables to Waiter or Captorn
+As a restaurant manager, I can View all table order and name of waiter and capton who is providing service for table
+As a restaurant manager, I can punch food order for Tables and also update order if needed
+As a restaurant manager, I can review and print KOT and genarate a Bill
+As a restaurant manager, I can send a Bill to the customer on whatsApp number
+As a restaurant manager, I can send a feedaback link to the guest for provide feedback for outlet
+
+Captain will have few access for given set of operations 
+As a restaurant Captain, I can see Assigned  / alocate a Tables to Waiter
+As a restaurant Captain, I can View all table order and name of waiter who is providing service for table
+As a restaurant Captain, I can punch food order for Tables and also update order if needed
+As a restaurant Captain, I can review and print KOT and genarate a Bill
+As a restaurant Captain, I can send a Bill to the customer on whatsApp number
+As a restaurant Captain, I can send a feedaback link to the guest for provide feedback for outlet
+
+Waiter will have few access for given set of operations 
+As a restaurant Waiter, I can punch food order for Tables and also update order if needed
+As a restaurant Waiter, I can sent a request for Genarate bill
+As a restaurant Captain, I can send a Bill to the customer on whatsApp number
+As a restaurant Captain, I can send a feedaback link to the guest for provide feedback for outlet
+
+Kitchen will have few access for given set of operations 
+As a restaurant Kitchen, I can view and accepts  food order
+As a restaurant Kitchen, I can update ready food order
+
+

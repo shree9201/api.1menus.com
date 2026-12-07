@@ -342,8 +342,10 @@
     const label = activeRole ? document.getElementById('label-' + activeRole) : null;
     if (label && page.dataset.showLabel !== 'false') label.style.display = 'block';
 
-    applyPageParams(page, params);
-    initStaffPages(pageId, params);
+    if (pageId !== 'phase2') {
+      applyPageParams(page, params);
+      initStaffPages(pageId, params);
+    }
     if (pageId.endsWith('-settings') && window.ThemeSettings) {
       window.ThemeSettings.initSettingsForm(pageId);
     }
@@ -592,7 +594,10 @@
 
   function onHashChange() {
     const { path, params } = parseHash();
-    const pageId = path.replace(/\//g, '-');
+    const role = path.split('/')[0];
+    const pageId = ['restaurant', 'captain', 'waiter', 'kitchen'].includes(role)
+      ? 'phase2'
+      : path.replace(/\//g, '-');
     showPage(pageId, params);
   }
 

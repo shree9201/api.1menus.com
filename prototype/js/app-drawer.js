@@ -84,6 +84,7 @@
       subtitle: 'Restaurant ABC',
       items: [
         { nav: 'restaurant/dashboard', icon: '▦', label: 'Dashboard' },
+        { nav: 'restaurant/new-order', icon: '＋', label: 'Punch Order' },
         { nav: 'restaurant/staff', icon: '👥', label: 'Staff' },
         { nav: 'restaurant/tables', icon: '🪑', label: 'Tables' },
         { nav: 'restaurant/categories', icon: '≡', label: 'Categories' },
@@ -101,6 +102,7 @@
       subtitle: 'Outlet operations',
       items: [
         { nav: 'captain/dashboard', icon: '▦', label: 'Dashboard' },
+        { nav: 'captain/new-order', icon: '＋', label: 'Punch Order' },
         { nav: 'captain/tables', icon: '🪑', label: 'Tables' },
         { nav: 'captain/waiters', icon: '👥', label: 'Waiters' },
         { nav: 'captain/orders', icon: '🧾', label: 'Orders' },
@@ -115,6 +117,7 @@
       subtitle: 'Assigned tables',
       items: [
         { nav: 'waiter/dashboard', icon: '▦', label: 'Dashboard' },
+        { nav: 'waiter/new-order', icon: '＋', label: 'Punch Order' },
         { nav: 'waiter/tables', icon: '🪑', label: 'My Tables' },
         { nav: 'waiter/orders', icon: '🧾', label: 'My Orders' },
         { nav: 'waiter/billing', icon: '₹', label: 'Bill Requests' },

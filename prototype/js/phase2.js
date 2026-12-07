@@ -59,6 +59,7 @@
   const openItemNotes = new Set();
   let menuSearch = '';
   let menuFilter = 'all';
+  let posTableFilter = 'all';
   let customItemOpen = false;
   let waiterOrderFilter = 'new';
   let openBillPreview = null;
@@ -228,13 +229,59 @@
        ${order.status==='SERVED'&&!order.billRequested?`<button class="phase-primary phase-full-button" data-action="request-bill" data-id="${order.id}">Request bill</button>`:''}
        ${order.billRequested?`<div class="phase-card"><strong>Bill requested</strong><p>Manager or Captain will prepare the final bill.</p></div>`:''}`;
   }
+  function posTablePicker(prefix) {
+    const availableTables=prefix==='waiter'?state.tables.filter(table=>table.waiter==='Vikas Kumar'):state.tables;
+    const availableIds=new Set(availableTables.map(table=>table.id));
+    const activeOrders=state.orders.filter(order=>(order.status!=='SERVED'||order.billRequested)&&availableIds.has(order.table));
+    const activeTables=new Set(activeOrders.map(order=>order.table));
+    const runningTotal=activeOrders.reduce((sum,order)=>sum+total(order),0);
+    const tables=availableTables.filter(table=>{
+      if(posTableFilter==='occupied') return table.status!=='AVAILABLE';
+      if(posTableFilter==='free') return table.status==='AVAILABLE';
+      return true;
+    });
+    const tableCards=tables.map(table=>{
+      const orders=activeOrders.filter(order=>order.table===table.id);
+      const amount=orders.reduce((sum,order)=>sum+total(order),0);
+      const status=table.status==='BILL_REQUESTED'?'Awaiting payment':table.status==='AVAILABLE'?'Free':'Occupied';
+      return `<button class="phase-kitchen-table-card ${statusClass(table.status)}" data-nav="${prefix}/new-order" data-param-id="${esc(table.id)}"><span class="phase-kitchen-table-icon">▰</span><strong>${esc(table.id)}</strong>${amount?`<b>${money(amount)}</b>`:''}<small>${orders.length?`${orders.length} active order${orders.length===1?'':'s'}`:''}</small><span class="phase-kitchen-table-status">${status}</span></button>`;
+    }).join('');
+    return `<section class="phase-pos-order-page"><header class="phase-kitchen-order-head"><button data-nav="${prefix}/dashboard" aria-label="Back to dashboard">←</button><div><h1>Select Table</h1><p>Choose a table to start a new order</p></div><span class="phase-kitchen-order-brand">🍽️ Restaurant ABC</span></header><nav class="phase-kitchen-table-filters" aria-label="Filter tables">${[['all','All Tables'],['occupied','Occupied'],['free','Free']].map(([key,label])=>`<button class="${posTableFilter===key?'active':''}" data-action="pos-table-filter" data-filter="${key}">${label}</button>`).join('')}</nav><div class="phase-kitchen-running-total"><span>₹</span><div><small>Running Total (${activeTables.size} tables)</small><strong>${money(runningTotal)}</strong></div></div><div class="phase-kitchen-table-section"><h2>Restaurant Tables <small>${availableTables.length} tables</small></h2><div class="phase-kitchen-table-grid">${tableCards||'<p class="phase-empty">No tables in this section.</p>'}</div></div></section>`;
+  }
+  function posMenuScreen(params,prefix) {
+    const tableId=params.id;
+    const category=params.category||state.categories.find(item=>item.active)?.name||'';
+    const query=menuSearch.trim().toLowerCase();
+    const items=state.menu.filter(item=>{
+      if(!item.available) return false;
+      if(menuFilter==='vegetarian'&&!String(item.tags).toLowerCase().includes('vegetarian')) return false;
+      if(menuFilter==='favorites'&&!(item.favorite||['m1','m3'].includes(item.id))) return false;
+      return true;
+    });
+    const cart=state.cart[tableId]||{};
+    const count=Object.values(cart).reduce((sum,qty)=>sum+qty,0);
+    const cartTotal=Object.entries(cart).reduce((sum,[id,qty])=>sum+(state.menu.find(item=>item.id===id)?.price||0)*qty,0);
+    const categories=state.categories.filter(item=>item.active);
+    const products=items.map((item,index)=>{
+      const qty=cart[item.id]||0;
+      const note=state.cartNotes[tableId]?.[item.id]||'';
+      const noteOpen=openItemNotes.has(`${tableId}:${item.id}`);
+      const shortCode=item.shortCode||item.name.split(/\s+/).map(word=>word[0]).join('').slice(0,3).toUpperCase();
+      const searchText=`${item.name} ${shortCode} ${item.category} ${item.tags||''}`.toLowerCase();
+      const hidden=query?!searchText.includes(query):item.category!==category;
+      return `<article class="phase-menu-item phase-kitchen-product" data-category="${esc(item.category)}" data-search="${esc(searchText)}" ${hidden?'hidden':''}><span class="phase-kitchen-product-mark color-${index%6}">${esc(item.name.charAt(0).toUpperCase())}</span><div class="phase-kitchen-product-copy"><strong>${esc(item.name)} ${item.favorite||['m1','m3'].includes(item.id)?'<span class="phase-favorite">★</span>':''}</strong><small>${esc(shortCode)} · ${esc(item.category)}</small><b>${money(item.price)}</b>${qty?`<button class="phase-add-note" data-action="toggle-item-note" data-table="${esc(tableId)}" data-id="${esc(item.id)}">${note?'✎ Edit kitchen note':'＋ Add kitchen note'}</button>`:''}</div>${qty?`<div class="phase-qty"><button aria-label="Remove one ${esc(item.name)}" data-action="cart-remove" data-table="${esc(tableId)}" data-id="${esc(item.id)}">−</button><strong>${qty}</strong><button aria-label="Add one ${esc(item.name)}" data-action="cart-add" data-table="${esc(tableId)}" data-id="${esc(item.id)}">＋</button></div>`:`<button class="phase-kitchen-product-add color-${index%6}" aria-label="Add ${esc(item.name)} for ${money(item.price)}" data-action="cart-add" data-table="${esc(tableId)}" data-id="${esc(item.id)}">${money(item.price)}<span>＋</span></button>`}${qty&&noteOpen?`<label class="phase-item-note-label">Kitchen note<textarea data-item-note data-table="${esc(tableId)}" data-id="${esc(item.id)}" maxlength="120" placeholder="e.g. No onion, less spicy">${esc(note)}</textarea></label>`:''}${qty&&note&&!noteOpen?`<p class="phase-item-note-preview">Note: ${esc(note)}</p>`:''}</article>`;
+    }).join('');
+    return `<section class="phase-pos-order-page phase-pos-menu-page"><header class="phase-kitchen-order-head"><button data-nav="${prefix}/new-order" aria-label="Back to table selection">←</button><div><h1>Menu · ${esc(tableId)}</h1><p>Choose items to add to this order</p></div><button class="phase-kitchen-menu-cart" data-nav="${prefix}/cart" data-param-id="${esc(tableId)}">Cart · ${count}</button></header><label class="phase-kitchen-menu-search"><span>⌕</span><input id="phase-menu-search" data-pos-menu-search type="search" value="${esc(menuSearch)}" placeholder="Search all menu items"></label><div class="phase-quick-filters"><button data-action="toggle-custom-item">＋ Custom item</button><button class="${menuFilter==='vegetarian'?'active':''}" data-action="menu-filter" data-filter="vegetarian">Veg only</button><button class="${menuFilter==='all'?'active':''}" data-action="menu-filter" data-filter="all">All</button><button class="${menuFilter==='favorites'?'active':''}" data-action="menu-filter" data-filter="favorites">★ Favourites</button></div>${customItemOpen?`<div class="phase-custom-item"><label>Item name<input id="phase-custom-name" placeholder="Custom food item"></label><label>Price (₹)<input id="phase-custom-price" type="number" min="1" placeholder="250"></label><button class="phase-primary" data-action="add-custom-item" data-table="${esc(tableId)}" data-category="${esc(category)}">Add to order</button></div>`:''}<div class="phase-kitchen-menu-layout" data-active-category="${esc(category)}"><nav class="phase-kitchen-category-list" aria-label="Menu categories">${categories.map(item=>`<button class="${item.name===category?'active':''}" data-nav="${prefix}/new-order" data-param-id="${esc(tableId)}" data-param-category="${esc(item.name)}">${esc(item.name)}</button>`).join('')}</nav><div class="phase-kitchen-product-list">${products||'<div class="phase-empty">No matching items in this category.</div>'}</div></div><footer class="phase-kitchen-order-dock"><div><strong>${count} item${count===1?'':'s'}</strong><small>Grand total · ${money(cartTotal)}</small></div><button data-nav="${prefix}/cart" data-param-id="${esc(tableId)}" ${count?'':'disabled'}>Confirm</button></footer></section>`;
+  }
   function tablePicker(prefix) {
+    if(['restaurant','captain','waiter'].includes(prefix)) return posTablePicker(prefix);
     const tables=prefix==='waiter'?state.tables.filter(t=>t.waiter==='Vikas Kumar'):state.tables;
     return header('Select a table','Tap a table to start the order',`${prefix}/dashboard`)+
       `<div class="phase-order-table-list">${tables.map(t=>`<button class="phase-order-table" data-nav="${prefix}/new-order" data-param-id="${t.id}"><span class="phase-table-number">${t.id}</span><span class="phase-order-table-copy"><strong>${t.id}</strong><small>${t.waiter||'No waiter assigned'} · ${t.status.replace(/_/g,' ')}</small></span><b>＋</b></button>`).join('')}</div>`;
   }
   function newOrder(params, prefix) {
     if(!params.id) return tablePicker(prefix);
+    if(['restaurant','captain','waiter'].includes(prefix)) return posMenuScreen(params,prefix);
     const tableId=params.id||'T01';
     const category=params.category||'Starters';
     const query=menuSearch.trim().toLowerCase();
@@ -271,47 +318,52 @@
   }
 
   function kitchenDashboard() {
-    const newOrders=state.orders.filter(o=>o.status==='NEW');
-    const activeOrders=state.orders.filter(o=>['ACCEPTED','IN_PROGRESS','PARTIALLY_READY'].includes(o.status));
-    const newItemCount=newOrders.reduce((sum,o)=>sum+o.items.filter(i=>!i.ready).length,0);
-    const activeItemCount=activeOrders.reduce((sum,o)=>sum+o.items.filter(i=>!i.ready).length,0);
-    const readyItemCount=state.orders.reduce((sum,o)=>sum+o.items.filter(i=>i.ready).length,0);
-    return header('Kitchen Queue','Restaurant ABC · Live KOTs')+
-      metricGrid([{label:'New items',value:newItemCount,note:'Need acceptance'},{label:'Preparing',value:activeItemCount,note:'In kitchen'},{label:'Ready',value:readyItemCount,note:'At the pass'}])+
-      `<div class="phase-section-title"><h3>New order items</h3><button class="phase-inline-link" data-nav="kitchen/active">In progress</button></div><div class="phase-kitchen-list">${kitchenCards(newOrders,'NEW')}</div>`;
+    const orders=state.orders.filter(o=>o.status!=='SERVED');
+    return kitchenBoard('Kitchen Queue',orders,'ALL');
   }
-  function kitchenItemStatus(order,item) {
-    if(item.ready||item.status==='READY') return 'READY';
-    if(item.status) return item.status;
-    if(order.status==='NEW') return 'NEW';
-    if(order.status==='ACCEPTED') return 'ACCEPTED';
-    if(order.status==='PARTIALLY_READY') return 'IN_PROGRESS';
-    return order.status;
-  }
-  function kitchenCards(orders, mode) {
-    const cards=orders.flatMap(order=>order.items.map((item,index)=>({order,item,index,status:kitchenItemStatus(order,item)})))
-      .filter(({status})=>mode==='NEW'?status==='NEW':mode==='ACTIVE'?['ACCEPTED','IN_PROGRESS'].includes(status):status==='READY');
-    if(!cards.length) return `<div class="phase-empty">No menu items in this queue.</div>`;
-    return cards.map(({order,item,index,status})=>{
-      const needsAccept=status==='NEW'&&order.items.findIndex(i=>!i.ready)===index;
-      const needsStart=status==='ACCEPTED'&&order.items.findIndex(i=>!i.ready)===index;
-      const menuItem=state.menu.find(m=>m.name===item.name);
-      const isVegetarian=String(item.tags||menuItem?.tags||'').toLowerCase().includes('vegetarian');
+  function kitchenBoard(title, orders, mode) {
+    const activeTab=mode==='ACTIVE'?'active':mode==='READY'?'ready':'all';
+    const filteredOrders=orders.filter(order=>{
+      if(mode==='ACTIVE') return ['ACCEPTED','IN_PROGRESS','PARTIALLY_READY'].includes(order.status)&&order.items.some(item=>!item.ready);
+      if(mode==='READY') return order.items.some(item=>item.ready);
+      return true;
+    });
+    const cards=filteredOrders.map(order=>{
+      const readyCount=order.items.filter(item=>item.ready||item.status==='READY').length;
+      const allItemsReady=order.items.length>0&&readyCount===order.items.length;
       let action='';
-      if(needsAccept) action=`<button class="phase-kitchen-primary" data-action="kot-action" data-id="${esc(order.id)}" data-status="ACCEPTED">Accept KOT</button>`;
-      else if(needsStart) action=`<button class="phase-kitchen-primary" data-action="kot-action" data-id="${esc(order.id)}" data-status="IN_PROGRESS">Start preparation</button>`;
-      else if(status==='IN_PROGRESS') action=`<button class="phase-kitchen-primary" data-action="item-ready" data-id="${esc(order.id)}" data-index="${index}">Mark item ready</button>`;
-      else if(status==='READY') action=`<span class="phase-kitchen-ready">✓ Ready for pickup</span>`;
-      return `<article class="phase-kitchen-item ${statusClass(status)}"><div class="phase-kitchen-item-head"><span>${esc(order.id)} · ${esc(order.time)}</span>${badge(status)}</div><div class="phase-kitchen-table">Table ${esc(order.table)}</div><div class="phase-kitchen-item-main"><div class="phase-food-mark ${isVegetarian?'veg':'nonveg'}"></div><div><h3>${esc(item.name)}</h3><p>Quantity <strong>${item.qty}</strong></p></div></div>${item.instruction?`<div class="phase-kitchen-note"><strong>Kitchen note</strong><span>${esc(item.instruction)}</span></div>`:''}<div class="phase-kitchen-item-footer">${action||`<span class="phase-kitchen-waiting">Waiting for KOT action</span>`}</div></article>`;
+      if(order.status==='NEW') {
+        action=`<button class="phase-kitchen-primary" data-action="kot-action" data-id="${esc(order.id)}" data-status="ACCEPTED">Accept KOT</button>`;
+      } else if(order.status==='ACCEPTED') {
+        action=`<button class="phase-kitchen-primary" data-action="kot-action" data-id="${esc(order.id)}" data-status="IN_PROGRESS">Start preparation</button>`;
+      } else if(order.status==='READY'||allItemsReady) {
+        action=`<span class="phase-kitchen-ready">✓ Ready for pickup</span>`;
+      } else if(['IN_PROGRESS','PARTIALLY_READY'].includes(order.status)) {
+        action=`<span class="phase-kitchen-waiting">Mark each item ready as it finishes</span>`;
+      }
+      const itemRows=order.items.map((item,index)=>{
+        const isReady=item.ready||item.status==='READY';
+        const menuItem=state.menu.find(m=>m.name===item.name);
+        const isVegetarian=String(item.tags||menuItem?.tags||'').toLowerCase().includes('vegetarian');
+        const itemStatus=isReady
+          ?'<span class="phase-kitchen-item-check">✓ Ready</span>'
+          :['IN_PROGRESS','PARTIALLY_READY'].includes(order.status)
+            ?`<button class="phase-kitchen-item-ready" data-action="item-ready" data-id="${esc(order.id)}" data-index="${index}" aria-label="Mark ${esc(item.name)} ready">Ready</button>`
+            :'';
+        return `<div class="phase-kitchen-ticket-item ${isReady?'is-ready':''}"><span class="phase-food-mark ${isVegetarian?'veg':'nonveg'}"></span><div class="phase-kitchen-ticket-copy"><strong>${item.qty} × ${esc(item.name)}</strong>${item.instruction?`<small>${esc(item.instruction)}</small>`:''}</div>${itemStatus}</div>`;
+      }).join('');
+      const searchText=esc(`${order.id} ${order.table} ${order.items.map(item=>`${item.name} ${item.instruction||''}`).join(' ')}`.toLowerCase());
+      return `<article class="phase-kitchen-item ${statusClass(order.status)}" data-kitchen-ticket data-search="${searchText}"><div class="phase-kitchen-item-head"><strong>${esc(order.id)}</strong><span>${esc(order.time)} · ${esc(order.waiter)}</span></div><div class="phase-kitchen-table">${order.table==='TAKE OUT'?'TAKE OUT':`TABLE ${esc(order.table)}`}</div><div class="phase-kitchen-ticket-meta"><span>ORDER ITEMS</span><strong>${readyCount}/${order.items.length} ready</strong></div><div class="phase-kitchen-ticket-items">${itemRows}</div><div class="phase-kitchen-item-footer">${action||`<span class="phase-kitchen-waiting">${badge(order.status)}</span>`}</div></article>`;
     }).join('');
+    return `<section class="phase-kitchen-board" aria-label="Kitchen order board"><header class="phase-kitchen-toolbar"><div class="phase-kitchen-brand"><span>🍳</span><div><strong>Kitchen</strong><small>Restaurant ABC · Live KOTs</small></div></div><label class="phase-kitchen-search"><span>⌕</span><input type="search" data-kitchen-search placeholder="Search ticket, table or dish" aria-label="Search kitchen tickets"></label><span class="phase-kitchen-live"><i></i> LIVE</span></header><nav class="phase-kitchen-tabs" aria-label="Kitchen order filters"><button class="${activeTab==='all'?'active':''}" data-nav="kitchen/dashboard">All orders</button><button class="${activeTab==='active'?'active':''}" data-nav="kitchen/active">In progress</button><button class="${activeTab==='ready'?'active':''}" data-nav="kitchen/ready">Ready</button></nav><div class="phase-section-title"><h3>${esc(title)}</h3><span>${filteredOrders.length} ticket${filteredOrders.length===1?'':'s'}</span></div><div class="phase-kitchen-list">${cards||'<div class="phase-empty">No orders in this queue.</div>'}</div></section>`;
   }
   function kitchenActive() {
     const orders=state.orders.filter(o=>['ACCEPTED','IN_PROGRESS','PARTIALLY_READY'].includes(o.status));
-    return header('Active Preparation','Kitchen · Items in progress','kitchen/dashboard')+`<div class="phase-kitchen-list">${kitchenCards(orders,'ACTIVE')}</div>`;
+    return kitchenBoard('Active Preparation',orders,'ACTIVE');
   }
   function kitchenReady() {
-    const orders=state.orders.filter(o=>o.items.some(item=>item.ready));
-    return header('Ready Items','Ready for waiter pickup','kitchen/dashboard')+`<div class="phase-kitchen-list">${kitchenCards(orders,'READY')}</div>`;
+    const orders=state.orders.filter(o=>o.status!=='SERVED'&&o.items.some(item=>item.ready));
+    return kitchenBoard('Ready Items',orders,'READY');
   }
 
   function render() {
@@ -387,6 +439,8 @@
       state.acceptingOrders=!state.acceptingOrders;save();render();
     } else if(action==='waiter-order-filter'){
       waiterOrderFilter=actionEl.dataset.filter||'new';render();
+    } else if(action==='pos-table-filter'){
+      posTableFilter=actionEl.dataset.filter||'all';render();
     } else if(action==='toggle-staff'){
       const s=state.staff.find(x=>x.id===actionEl.dataset.id);
       if(s){s.active=!s.active;save();render();toast(s.name+(s.active?' activated':' deactivated'));}
@@ -442,7 +496,16 @@
       if(o){o.status=actionEl.dataset.status;if(o.status==='READY')o.items.forEach(i=>i.ready=true);save();render();toast(o.status==='READY'?'Entire order marked ready':`KOT ${o.status.replace(/_/g,' ').toLowerCase()}`);}
     } else if(action==='item-ready'){
       const o=state.orders.find(x=>x.id===actionEl.dataset.id);
-      if(o){const i=o.items[Number(actionEl.dataset.index)];i.ready=!i.ready;if(o.items.every(x=>x.ready))o.status='READY';else if(o.items.some(x=>x.ready))o.status='PARTIALLY_READY';save();render();toast(i.ready?'Item marked ready':'Item moved to preparing');}
+      if(o&&['IN_PROGRESS','PARTIALLY_READY'].includes(o.status)){
+        const i=o.items[Number(actionEl.dataset.index)];
+        if(i&&!i.ready&&i.status!=='READY'){
+          i.ready=true;
+          const readyItems=o.items.filter(item=>item.ready||item.status==='READY').length;
+          if(readyItems===o.items.length)o.status='READY';
+          else if(readyItems>0)o.status='PARTIALLY_READY';
+          save();render();toast(o.status==='READY'?'All items ready · KOT ready':'Item marked ready');
+        }
+      }
     } else if(action==='order-detail'){
       const o=state.orders.find(x=>x.id===actionEl.dataset.id);if(o)toast(`${o.id}: ${o.items.map(i=>i.qty+' × '+i.name).join(', ')}`);
     } else if(action==='bill-preview'){
@@ -467,8 +530,15 @@
     if(e.target.id==='phase-menu-search'){
       menuSearch=e.target.value;
       const query=menuSearch.trim().toLowerCase();
+      const activeCategory=document.querySelector('.phase-kitchen-menu-layout')?.dataset.activeCategory;
       document.querySelectorAll('.phase-menu-item').forEach(item=>{
-        item.hidden=!item.dataset.search.includes(query);
+        item.hidden=!item.dataset.search.includes(query)||(e.target.matches('[data-pos-menu-search]')&&!query&&item.dataset.category!==activeCategory);
+      });
+    }
+    if(e.target.matches('[data-kitchen-search]')){
+      const query=e.target.value.trim().toLowerCase();
+      document.querySelectorAll('[data-kitchen-ticket]').forEach(ticket=>{
+        ticket.hidden=!ticket.dataset.search.includes(query);
       });
     }
   });
