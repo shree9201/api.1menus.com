@@ -63,6 +63,7 @@
   let customItemOpen = false;
   let waiterOrderFilter = 'new';
   let openBillPreview = null;
+  let openBillQr = null;
   function load() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -161,13 +162,39 @@
     return header('Order Management','Live restaurant orders',back) +
       `<div class="phase-filter-row"><select id="order-status-filter"><option value="">All statuses</option><option>NEW</option><option>ACCEPTED</option><option>IN_PROGRESS</option><option>PARTIALLY_READY</option><option>READY</option><option>SERVED</option></select></div><div class="phase-list">${state.orders.map(o=>`<div class="phase-list-item"><div><strong>${o.id}</strong><p>Table ${o.table} · ${esc(o.waiter)} · ${o.time}</p></div><div>${badge(o.status)}<button class="phase-mini" data-action="order-detail" data-id="${o.id}">Details</button></div></div>`).join('')}</div>`;
   }
+  function billText(order, subtotal, tax) {
+    return [
+      'Restaurant ABC',
+      `Bill: ${order.id}`,
+      `Table: ${order.table}`,
+      'Items:',
+      ...order.items.map(item=>{
+        const menuItem=state.menu.find(m=>m.name===item.name);
+        const price=menuItem?menuItem.price:0;
+        return `${item.qty} x ${item.name} — ${money(price*item.qty)}`;
+      }),
+      `Subtotal: ${money(subtotal)}`,
+      `GST (5%): ${money(tax)}`,
+      `Total: ${money(subtotal+tax)}`,
+    ].join('\n');
+  }
+  function billItemLines(order) {
+    return order.items.map(item=>{
+      const menuItem=state.menu.find(m=>m.name===item.name);
+      const price=menuItem?menuItem.price:0;
+      return `<div class="phase-bill-line"><span>${esc(item.name)} <small>× ${item.qty}</small></span><strong>${money(price*item.qty)}</strong></div>`;
+    }).join('');
+  }
   function billingScreen(prefix) {
     const back = prefix==='captain'?'captain/dashboard':'restaurant/dashboard';
     const rows = state.orders.filter(o=>o.billRequested||o.status==='SERVED').map(o=>{
       const subtotal=total(o);
       const tax=subtotal*0.05;
       const expanded=openBillPreview===o.id;
-      return `<article class="phase-bill-card"><div class="phase-list-item"><div><strong>${esc(o.id)}</strong><p>Table ${esc(o.table)} · ${money(subtotal)}</p></div><div class="phase-bill-actions">${badge(o.billRequested?'BILL REQUESTED':'BILL GENERATED')}<button class="phase-mini" data-action="bill-preview" data-id="${esc(o.id)}" aria-expanded="${expanded}" aria-controls="bill-preview-${esc(o.id)}">${expanded?'Hide preview':'Preview bill'}</button></div></div>${expanded?`<section class="phase-bill-preview" id="bill-preview-${esc(o.id)}" aria-label="Bill preview for ${esc(o.id)}"><div class="phase-bill-title"><strong>Bill preview</strong><small>Table ${esc(o.table)} · ${esc(o.id)}</small></div><div class="phase-bill-lines">${o.items.map(item=>{const menuItem=state.menu.find(m=>m.name===item.name);const price=menuItem?menuItem.price:0;return `<div class="phase-bill-line"><span>${esc(item.name)} <small>× ${item.qty}</small></span><strong>${money(price*item.qty)}</strong></div>`;}).join('')}</div><div class="phase-bill-line"><span>Subtotal</span><strong>${money(subtotal)}</strong></div><div class="phase-bill-line"><span>GST (5%)</span><strong>${money(tax)}</strong></div><div class="phase-bill-line phase-bill-grand-total"><span>Total</span><strong>${money(subtotal+tax)}</strong></div></section>`:''}</article>`;
+      const qrOpen=openBillQr===o.id;
+      const qrSvg=qrOpen?window.LocalQrCode.toSvg(billText(o,subtotal,tax),`Bill QR ${o.id}`):'';
+      const deliveryActions=['captain','restaurant'].includes(prefix)?`<div class="phase-bill-delivery"><label>Customer WhatsApp number<input type="tel" inputmode="tel" autocomplete="tel" maxlength="20" data-bill-phone placeholder="Include country code, e.g. +91 98765 43210"></label><div class="phase-bill-delivery-actions"><button class="phase-primary" data-action="send-bill-whatsapp" data-id="${esc(o.id)}">Send on WhatsApp</button><button class="phase-secondary" data-action="bill-qr" data-id="${esc(o.id)}" aria-expanded="${qrOpen}">${qrOpen?'Hide bill QR':'Show bill QR'}</button></div></div>${qrOpen?`<div class="phase-bill-qr" id="bill-qr-${esc(o.id)}">${qrSvg?`${qrSvg}<p>Scan to receive this bill</p>`:'<p class="phase-bill-qr-error">This bill is too large for a QR code. Send it on WhatsApp instead.</p>'}</div>`:''}`:'';
+      return `<article class="phase-bill-card"><div class="phase-list-item"><div><strong>${esc(o.id)}</strong><p>Table ${esc(o.table)} · ${money(subtotal)}</p></div><div class="phase-bill-actions">${badge(o.billRequested?'BILL REQUESTED':'BILL GENERATED')}<button class="phase-mini" data-action="bill-preview" data-id="${esc(o.id)}" aria-expanded="${expanded}" aria-controls="bill-preview-${esc(o.id)}">${expanded?'Hide preview':'Preview bill'}</button></div></div>${expanded?`<section class="phase-bill-preview" id="bill-preview-${esc(o.id)}" aria-label="Bill preview for ${esc(o.id)}"><div class="phase-bill-title"><strong>Bill preview</strong><small>Table ${esc(o.table)} · ${esc(o.id)}</small></div><div class="phase-bill-lines">${billItemLines(o)}</div><div class="phase-bill-line"><span>Subtotal</span><strong>${money(subtotal)}</strong></div><div class="phase-bill-line"><span>GST (5%)</span><strong>${money(tax)}</strong></div><div class="phase-bill-line phase-bill-grand-total"><span>Total</span><strong>${money(subtotal+tax)}</strong></div>${deliveryActions}</section>`:''}</article>`;
     }).join('');
     return header('Billing','Pending bill requests',back)+`<div class="phase-list">${rows||'<div class="phase-empty">No pending bills</div>'}</div>`;
   }
@@ -510,7 +537,22 @@
       const o=state.orders.find(x=>x.id===actionEl.dataset.id);if(o)toast(`${o.id}: ${o.items.map(i=>i.qty+' × '+i.name).join(', ')}`);
     } else if(action==='bill-preview'){
       const o=state.orders.find(x=>x.id===actionEl.dataset.id);
-      if(o){openBillPreview=openBillPreview===o.id?null:o.id;render();}
+      if(o){openBillPreview=openBillPreview===o.id?null:o.id;if(!openBillPreview)openBillQr=null;render();}
+    } else if(action==='bill-qr'){
+      openBillQr=openBillQr===actionEl.dataset.id?null:actionEl.dataset.id;
+      render();
+    } else if(action==='send-bill-whatsapp'){
+      const o=state.orders.find(x=>x.id===actionEl.dataset.id);
+      const phone=actionEl.closest('.phase-bill-card')?.querySelector('[data-bill-phone]')?.value.trim()||'';
+      if(!o){toast('Bill not found');return;}
+      if(!/^\+?[\d\s()-]+$/.test(phone)||phone.replace(/\D/g,'').length<8||phone.replace(/\D/g,'').length>15){
+        toast('Enter a valid WhatsApp number with country code');return;
+      }
+      const subtotal=total(o);
+      const tax=subtotal*0.05;
+      const digits=phone.replace(/\D/g,'');
+      window.open(`https://wa.me/${digits}?text=${encodeURIComponent(billText(o,subtotal,tax))}`,'_blank','noopener,noreferrer');
+      toast('Bill ready to send on WhatsApp');
     } else if(action==='copy-link'||action==='share-whatsapp'){
       const url=actionEl.dataset.url||'https://1menus.com/feedback/restaurant-abc';
       if(action==='copy-link'&&navigator.clipboard)navigator.clipboard.writeText(url);
