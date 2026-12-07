@@ -3179,3 +3179,689 @@ body.drawer-open .screen-content {
   line-height: 1.5;
   border-top: 1px solid var(--border);
 }
+
+/* ========== Phase II restaurant operations ========== */
+.phase-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 0 16px;
+}
+.phase-header > div { flex: 1; }
+.phase-header h1 { font-size: 20px; line-height: 1.25; }
+.phase-header p { color: var(--muted); font-size: 12px; margin-top: 4px; }
+.phase-back {
+  width: 36px; height: 36px; border-radius: 10px;
+  background: var(--card); border: 1px solid var(--border);
+  font-size: 20px; margin-top: -2px;
+}
+.phase-role-chip {
+  width: 36px; height: 36px; border-radius: 50%;
+  background: #ccfbf1; color: #0f766e; font-size: 16px;
+  border: 1px solid #99f6e4;
+}
+.phase-metrics {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px;
+}
+.phase-metric {
+  min-height: 82px; padding: 10px 8px; border-radius: 12px;
+  background: var(--card); border: 1px solid var(--border); box-shadow: var(--shadow);
+  display: flex; flex-direction: column;
+}
+.phase-metric span { font-size: 9px; color: var(--muted); }
+.phase-metric strong { font-size: 20px; margin: 6px 0 2px; }
+.phase-metric small { font-size: 9px; color: #0f766e; }
+.phase-section-title { display: flex; align-items: center; justify-content: space-between; margin: 14px 0 8px; }
+.phase-section-title h3 { font-size: 14px; }
+.phase-action-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.phase-action {
+  min-height: 88px; border-radius: 14px; padding: 12px;
+  background: var(--card); border: 1px solid var(--border); text-align: left;
+  box-shadow: var(--shadow); display: grid; grid-template-columns: 32px 1fr; align-items: center;
+}
+.phase-action span { grid-row: 1 / 3; font-size: 22px; }
+.phase-action strong { font-size: 12px; }
+.phase-action small { color: var(--muted); font-size: 9px; margin-top: 2px; }
+.phase-list { display: flex; flex-direction: column; gap: 8px; }
+.phase-list-item {
+  width: 100%; min-height: 58px; display: flex; align-items: center;
+  justify-content: space-between; gap: 10px; padding: 12px;
+  border-radius: 12px; background: var(--card); border: 1px solid var(--border);
+  text-align: left;
+}
+.phase-list-item strong { font-size: 12px; }
+.phase-list-item p { font-size: 10px; color: var(--muted); margin-top: 3px; }
+.phase-list-action { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+.phase-mini {
+  padding: 7px 9px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--bg); color: var(--text); font-size: 9px; font-weight: 700;
+}
+.phase-mini.off { color: var(--red); }
+.phase-primary, .phase-secondary {
+  min-height: 42px; padding: 10px 12px; border-radius: 10px; font-size: 12px; font-weight: 700;
+}
+.phase-primary { background: linear-gradient(135deg, #0f766e, #0b5a95); color: #fff; }
+.phase-secondary { background: var(--bg); color: var(--text); border: 1px solid var(--border); }
+.phase-primary + .phase-list, .phase-primary + .phase-table-grid { margin-top: 10px; }
+.phase-table-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.phase-table {
+  min-height: 92px; border-radius: 12px; background: var(--card); border: 2px solid #22c55e;
+  display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px;
+}
+.phase-table strong { font-size: 14px; }
+.phase-table span { font-size: 8px; text-transform: uppercase; color: #15803d; }
+.phase-table small { font-size: 8px; color: var(--muted); }
+.phase-table.occupied { border-color: #0f766e; background: #ecfdf5; }
+.phase-table.bill-requested { border-color: #f59e0b; background: #fffbeb; }
+.phase-table.bill-generated, .phase-table.payment-pending { border-color: #3b82f6; background: #eff6ff; }
+.phase-card, .phase-form-card {
+  background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+  padding: 14px; margin-bottom: 10px;
+}
+.phase-card p { font-size: 12px; margin: 7px 0; }
+.phase-kicker { display: block; font-size: 9px; text-transform: uppercase; color: var(--muted); font-weight: 700; margin-bottom: 8px; }
+.phase-action-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.phase-badge {
+  display: inline-flex; width: fit-content; padding: 4px 7px; border-radius: 20px;
+  font-size: 8px; font-weight: 800; background: #e2e8f0; color: #475569; white-space: nowrap;
+}
+.phase-badge.ready, .phase-badge.active { background: #dcfce7; color: #15803d; }
+.phase-badge.in-progress, .phase-badge.accepted, .phase-badge.partially-ready { background: #ffedd5; color: #c2410c; }
+.phase-badge.new, .phase-badge.bill-requested { background: #fee2e2; color: #b91c1c; }
+.phase-badge.served { background: #dbeafe; color: #1d4ed8; }
+.phase-filter-row { margin-bottom: 8px; }
+.phase-filter-row select {
+  width: 100%; height: 42px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--card); color: var(--text); padding: 0 10px;
+}
+.phase-url { word-break: break-all; color: #0f766e; background: #f0fdfa; padding: 10px; border-radius: 8px; }
+.phase-category-row { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 8px; }
+.phase-category-row button {
+  flex: 0 0 auto; padding: 8px 10px; border-radius: 20px;
+  border: 1px solid var(--border); background: var(--card); color: var(--muted); font-size: 10px;
+}
+.phase-category-row button.active { background: #0f766e; color: #fff; border-color: #0f766e; }
+.phase-qty { display: flex; align-items: center; gap: 8px; }
+.phase-qty button { width: 28px; height: 28px; border-radius: 8px; background: #ccfbf1; color: #0f766e; font-weight: 800; }
+.phase-cart-bar {
+  position: sticky; bottom: 78px; z-index: 5; display: flex; align-items: center;
+  justify-content: space-between; margin-top: 12px; padding: 10px 12px;
+  border-radius: 12px; background: #10213a; color: #fff;
+}
+.phase-cart-bar div { display: flex; flex-direction: column; }
+.phase-cart-bar small { opacity: .7; }
+.phase-cart-bar button { padding: 10px 12px; border-radius: 8px; background: #fff; color: #10213a; font-weight: 800; }
+.phase-pos-callout {
+  display: flex; align-items: center; gap: 12px; width: 100%; margin: 0 0 14px;
+  padding: 14px; border-radius: 14px; color: #fff; text-align: left;
+  background: linear-gradient(120deg, #0f766e, #0b5a95);
+  box-shadow: 0 10px 24px rgba(15, 118, 110, .22);
+}
+.phase-pos-callout > span:nth-child(2) { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.phase-pos-callout strong { font-size: 15px; }
+.phase-pos-callout small { font-size: 10px; opacity: .84; }
+.phase-pos-callout > b { font-size: 24px; }
+.phase-pos-icon {
+  width: 40px; height: 40px; flex: 0 0 40px; border-radius: 12px;
+  display: grid; place-items: center; background: rgba(255,255,255,.18); font-size: 24px;
+}
+.phase-table-wrap { min-width: 0; }
+.phase-table-wrap .phase-table { width: 100%; }
+.phase-table-order {
+  width: 100%; margin-top: 5px; padding: 8px 4px; border-radius: 8px;
+  background: #0f766e; color: #fff; font-size: 9px; font-weight: 800;
+}
+.phase-inline-link { color: #0f766e; font-size: 10px; font-weight: 700; }
+.phase-order-table-list { display: flex; flex-direction: column; gap: 8px; }
+.phase-order-table {
+  display: flex; align-items: center; gap: 10px; min-height: 66px; padding: 9px;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--card); text-align: left;
+}
+.phase-table-number {
+  width: 42px; height: 42px; flex: 0 0 42px; display: grid; place-items: center;
+  border-radius: 11px; background: #ecfdf5; color: #0f766e; font-size: 12px; font-weight: 800;
+}
+.phase-order-table-copy { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.phase-order-table-copy strong { font-size: 12px; }
+.phase-order-table-copy small { color: var(--muted); font-size: 9px; }
+.phase-order-table > b { font-size: 21px; color: #0f766e; }
+.phase-order-context {
+  display: flex; align-items: center; gap: 10px; padding: 10px; margin-bottom: 10px;
+  border-radius: 12px; background: var(--card); border: 1px solid var(--border);
+}
+.phase-order-context > span:nth-child(2) { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.phase-order-context strong { font-size: 11px; }
+.phase-order-context small { color: var(--muted); font-size: 9px; }
+.phase-menu-item {
+  display: flex; align-items: center; gap: 9px; min-height: 80px; padding: 10px;
+  border-radius: 12px; border: 1px solid var(--border); background: var(--card);
+}
+.phase-menu-thumb {
+  width: 42px; height: 42px; flex: 0 0 42px; display: grid; place-items: center;
+  border-radius: 10px; background: #fff7ed; font-size: 20px;
+}
+.phase-menu-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.phase-menu-copy strong { font-size: 11px; }
+.phase-menu-copy small { color: var(--muted); font-size: 8px; }
+.phase-menu-copy b { font-size: 10px; color: #0f766e; }
+.phase-menu-search {
+  display: flex; align-items: center; gap: 9px; height: 48px; margin: 4px 0 10px;
+  padding: 0 13px; border: 1px solid var(--border); border-radius: 12px;
+  background: var(--card); box-shadow: 0 3px 10px rgba(21,42,78,.06);
+}
+.phase-menu-search span { font-size: 22px; color: var(--muted); line-height: 1; }
+.phase-menu-search input { width: 100%; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 13px; }
+.phase-quick-filters { display: flex; gap: 7px; overflow-x: auto; margin: 0 -2px 10px; padding: 0 2px 3px; }
+.phase-quick-filters button {
+  flex: 0 0 auto; padding: 8px 11px; border-radius: 22px;
+  border: 1px solid var(--border); background: var(--card); color: var(--muted);
+  font-size: 10px; font-weight: 600; white-space: nowrap;
+}
+.phase-quick-filters button.active { background: #ecfdf5; border-color: #99f6e4; color: #0f766e; }
+.phase-custom-item {
+  display: grid; grid-template-columns: 1fr 100px; gap: 8px; padding: 10px; margin-bottom: 10px;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--card);
+}
+.phase-custom-item label { display: flex; flex-direction: column; gap: 5px; font-size: 9px; color: var(--muted); }
+.phase-custom-item input {
+  min-width: 0; height: 38px; padding: 0 9px; border: 1px solid var(--border);
+  border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; font-size: 11px;
+}
+.phase-custom-item .phase-primary { grid-column: 1 / -1; }
+.phase-menu-list { display: flex; flex-direction: column; gap: 8px; padding-bottom: 4px; }
+.phase-menu-item[hidden] { display: none; }
+.phase-menu-item { position: relative; }
+.phase-food-mark {
+  width: 16px; height: 16px; flex: 0 0 16px; position: relative;
+  border: 2px solid #228a49; border-radius: 4px;
+}
+.phase-food-mark::after {
+  content: ''; position: absolute; width: 6px; height: 6px; border-radius: 50%;
+  inset: 3px; background: #228a49;
+}
+.phase-food-mark.nonveg { border-color: #c62828; }
+.phase-food-mark.nonveg::after { background: #c62828; }
+.phase-favorite { color: #e6a400; }
+.phase-add-note {
+  width: fit-content; color: #0f766e; text-align: left; font-size: 9px; font-weight: 700;
+}
+.phase-item-note-label {
+  grid-column: 2 / -1; display: flex; flex-direction: column; gap: 5px;
+  width: 100%; margin-top: 2px; color: var(--muted); font-size: 9px;
+}
+.phase-item-note-label textarea, .phase-cart-note textarea {
+  width: 100%; min-height: 38px; padding: 8px 9px; border: 1px solid var(--border);
+  border-radius: 8px; resize: vertical; background: #fffdf8; color: var(--text);
+  font: inherit; font-size: 11px;
+}
+.phase-item-note-preview { grid-column: 2 / -1; color: #a16207; font-size: 9px; }
+.phase-cart-items { display: flex; flex-direction: column; gap: 9px; }
+.phase-cart-item { padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+.phase-cart-item-head { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; }
+.phase-cart-item-head > div { display: flex; flex-direction: column; gap: 4px; }
+.phase-cart-item-head small { color: var(--muted); font-size: 9px; }
+.phase-cart-note { display: flex; flex-direction: column; gap: 5px; margin-top: 9px; color: var(--muted); font-size: 9px; }
+.phase-cart-bar button:disabled { opacity: .5; cursor: not-allowed; }
+.phase-bill-card { overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+.phase-bill-card .phase-list-item { border: 0; border-radius: 0; box-shadow: none; }
+.phase-bill-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+.phase-bill-preview { padding: 12px; border-top: 1px solid var(--border); background: #f8fafc; }
+.phase-bill-title { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.phase-bill-title strong { font-size: 12px; }
+.phase-bill-title small { color: var(--muted); font-size: 9px; }
+.phase-bill-lines { padding-bottom: 6px; margin-bottom: 5px; border-bottom: 1px dashed var(--border); }
+.phase-bill-line { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; font-size: 10px; }
+.phase-bill-line small { color: var(--muted); }
+.phase-bill-line strong { font-size: 10px; }
+.phase-bill-grand-total { margin-top: 3px; padding-top: 9px; border-top: 1px solid var(--border); font-size: 12px; font-weight: 800; }
+.phase-bill-grand-total strong { color: #0f766e; font-size: 13px; }
+.phase-online-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 0; color: #64748b; font-size: 10px;
+}
+.phase-online-row > span { display: flex; align-items: center; gap: 7px; }
+.phase-online-row i { width: 8px; height: 8px; border-radius: 50%; background: #16a34a; }
+.phase-online-row button {
+  padding: 7px 10px; border: 1px solid var(--border); border-radius: 18px;
+  background: var(--card); color: var(--muted); font-size: 9px; font-weight: 700;
+}
+.phase-online-row button.accepting { color: #15803d; background: #f0fdf4; border-color: #bbf7d0; }
+.phase-completed-note { margin: -10px 0 12px; color: var(--muted); font-size: 10px; }
+.phase-metrics--waiter { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.phase-metrics--waiter .phase-metric { min-height: 84px; padding: 11px 12px; }
+.phase-metrics--waiter .phase-metric strong { font-size: 23px; }
+.phase-waiter-table-row { display: flex; gap: 8px; overflow-x: auto; padding: 0 1px 5px; }
+.phase-waiter-table {
+  flex: 0 0 92px; min-height: 83px; display: flex; flex-direction: column;
+  align-items: flex-start; justify-content: center; gap: 4px; padding: 10px;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--card); text-align: left;
+}
+.phase-waiter-table strong { font-size: 15px; }
+.phase-waiter-table small { color: var(--muted); font-size: 8px; text-transform: capitalize; }
+.phase-waiter-table span { color: #0f766e; font-size: 9px; font-weight: 800; }
+.phase-waiter-table.bill-requested { border-color: #f59e0b; background: #fffbeb; }
+.phase-order-tabs {
+  display: flex; gap: 6px; overflow-x: auto; margin: 0 0 9px;
+  padding: 3px 1px 5px;
+}
+.phase-order-tabs button {
+  flex: 0 0 auto; padding: 8px 12px; border: 1px solid var(--border);
+  border-radius: 18px; background: var(--card); color: var(--muted);
+  font-size: 10px; font-weight: 700;
+}
+.phase-order-tabs button.active { background: #ccfbf1; border-color: #99f6e4; color: #0f766e; }
+.phase-live-indicator { color: #15803d; font-size: 8px; font-weight: 800; letter-spacing: .06em; }
+.phase-waiter-orders { display: flex; flex-direction: column; gap: 9px; }
+.phase-waiter-order { padding: 12px; border: 1px solid var(--border); border-radius: 13px; background: var(--card); box-shadow: 0 3px 12px rgba(21,42,78,.05); }
+.phase-waiter-order-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 9px; }
+.phase-waiter-order-main { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 9px; }
+.phase-waiter-order-main > div { display: flex; flex-direction: column; gap: 3px; }
+.phase-waiter-order-main strong { font-size: 17px; }
+.phase-waiter-order-main small { color: var(--muted); font-size: 9px; }
+.phase-waiter-order-main button { min-width: 62px; padding: 8px 13px; border-radius: 8px; background: #0f172a; color: #fff; font-size: 10px; font-weight: 700; }
+.phase-total-row {
+  display: flex; justify-content: space-between; padding: 12px 4px;
+  font-size: 12px; border-top: 1px solid var(--border);
+}
+.phase-full-button { width: 100%; margin-top: 8px; }
+.phase-form-card label { display: flex; flex-direction: column; gap: 8px; font-size: 11px; font-weight: 700; }
+.phase-form-card textarea { width: 100%; min-height: 70px; resize: vertical; border-radius: 8px; border: 1px solid var(--border); padding: 10px; font: inherit; }
+.phase-kot { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin-bottom: 10px; }
+.phase-kot-head { display: flex; justify-content: space-between; }
+.phase-kot-head p { color: var(--muted); font-size: 10px; margin-top: 3px; }
+.phase-kot-items { display: flex; flex-direction: column; gap: 7px; margin: 10px 0; }
+.phase-kot-items > div { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: center; padding-bottom: 7px; border-bottom: 1px solid var(--border); }
+.phase-kot-items label { font-size: 11px; }
+.phase-kot-items small { grid-column: 1; color: #b45309; font-size: 9px; }
+.phase-kot-items .phase-mini { grid-row: 1 / 3; grid-column: 2; }
+.phase-kitchen-list { display: flex; flex-direction: column; gap: 10px; }
+.phase-kitchen-item {
+  position: relative; overflow: hidden; padding: 13px;
+  border: 1px solid var(--border); border-radius: 15px; background: var(--card);
+  box-shadow: 0 4px 14px rgba(21,42,78,.07);
+}
+.phase-kitchen-item::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; background: #fbbf24; }
+.phase-kitchen-item.accepted::before, .phase-kitchen-item.in-progress::before { background: #f59e0b; }
+.phase-kitchen-item.ready::before { background: #22c55e; }
+.phase-kitchen-item-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--muted); font-size: 9px; }
+.phase-kitchen-table { margin-top: 8px; color: #0f766e; font-size: 10px; font-weight: 800; }
+.phase-kitchen-item-main { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.phase-kitchen-item-main .phase-food-mark { margin-left: 1px; }
+.phase-kitchen-item-main h3 { font-size: 15px; line-height: 1.3; }
+.phase-kitchen-item-main p { margin-top: 4px; color: var(--muted); font-size: 10px; }
+.phase-kitchen-item-main p strong { color: var(--text); font-size: 12px; }
+.phase-kitchen-note {
+  display: flex; flex-direction: column; gap: 4px; padding: 9px 10px; margin-top: 11px;
+  border: 1px solid #fde68a; border-radius: 9px; background: #fffbeb; color: #92400e;
+}
+.phase-kitchen-note strong { font-size: 8px; text-transform: uppercase; letter-spacing: .04em; }
+.phase-kitchen-note span { font-size: 11px; }
+.phase-kitchen-item-footer { display: flex; justify-content: flex-end; margin-top: 12px; }
+.phase-kitchen-primary {
+  min-height: 40px; padding: 10px 14px; border-radius: 10px;
+  background: #0f766e; color: #fff; font-size: 11px; font-weight: 800;
+}
+.phase-kitchen-item.new .phase-kitchen-primary { background: #d97706; }
+.phase-kitchen-ready { color: #15803d; font-size: 10px; font-weight: 800; }
+.phase-kitchen-waiting { color: var(--muted); font-size: 9px; }
+.phase-empty { padding: 24px 12px; text-align: center; color: var(--muted); font-size: 12px; }
+.phase-toast {
+  position: absolute; left: 50%; bottom: 94px; z-index: 100;
+  transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
+  width: max-content; max-width: 340px; padding: 10px 14px;
+  border-radius: 10px; background: #10213a; color: #fff; font-size: 11px;
+  box-shadow: 0 12px 30px rgba(0,0,0,.25); transition: .2s;
+}
+.phase-toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* Kitchen KOT board */
+.app-shell:has(.phase-kitchen-board, .phase-pos-order-page) { padding: 16px; }
+.phone-frame:has(.phase-kitchen-board, .phase-pos-order-page) {
+  width: min(1280px, 96vw);
+  height: min(900px, 92vh);
+  max-height: none;
+  border: 8px solid #111827;
+  border-radius: 30px;
+}
+.phone-frame:has(.phase-kitchen-board, .phase-pos-order-page) .status-bar {
+  color: #fff;
+  background: #bd3b32;
+}
+.phone-frame:has(.phase-kitchen-board, .phase-pos-order-page) .screen-content {
+  padding: 0 20px 120px;
+  background: #e7e7e7;
+}
+.phase-kitchen-board { min-height: 100%; }
+.phase-kitchen-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 60px;
+  margin: 0 -20px;
+  padding: 9px 20px;
+  background: #bd3b32;
+  color: #fff;
+}
+.phase-kitchen-brand { display: flex; align-items: center; gap: 10px; min-width: 175px; }
+.phase-kitchen-brand > span { font-size: 23px; }
+.phase-kitchen-brand > div { display: flex; flex-direction: column; gap: 2px; }
+.phase-kitchen-brand strong { font-size: 15px; }
+.phase-kitchen-brand small { font-size: 9px; opacity: .8; }
+.phase-kitchen-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(420px, 50%);
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 8px;
+  background: #fff;
+  color: #64748b;
+}
+.phase-kitchen-search > span { font-size: 23px; line-height: 1; }
+.phase-kitchen-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #1e293b;
+  font: inherit;
+  font-size: 12px;
+}
+.phase-kitchen-live { display: flex; align-items: center; gap: 6px; margin-left: auto; font-size: 9px; font-weight: 800; }
+.phase-kitchen-live i { width: 7px; height: 7px; border-radius: 50%; background: #bbf7d0; }
+.phase-kitchen-tabs { display: flex; gap: 0; margin: 0 -20px; padding: 0 20px; background: #fff; border-bottom: 1px solid #cbd5e1; }
+.phase-kitchen-tabs button {
+  padding: 11px 15px;
+  border-bottom: 3px solid transparent;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 700;
+}
+.phase-kitchen-tabs button.active { border-bottom-color: #bd3b32; color: #bd3b32; }
+.phase-kitchen-board > .phase-section-title { margin: 15px 0 10px; }
+.phase-kitchen-board > .phase-section-title h3 { font-size: 15px; }
+.phase-kitchen-board > .phase-section-title > span { color: #64748b; font-size: 10px; }
+.phase-kitchen-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  align-items: start;
+  gap: 9px;
+}
+.phase-kitchen-item {
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid #87909a;
+  border-radius: 10px;
+  background: #f8f8f8;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, .12);
+}
+.phase-kitchen-item::before { display: none; }
+.phase-kitchen-item-head {
+  min-height: 38px;
+  padding: 7px 9px;
+  background: #263d4c;
+  color: #fff;
+}
+.phase-kitchen-item-head strong { font-size: 13px; }
+.phase-kitchen-item-head > span { font-size: 8px; }
+.phase-kitchen-item-head .phase-badge { padding: 3px 5px; font-size: 7px; }
+.phase-kitchen-item.new .phase-kitchen-item-head { background: #344b5a; }
+.phase-kitchen-item.accepted .phase-kitchen-item-head,
+.phase-kitchen-item.in-progress .phase-kitchen-item-head,
+.phase-kitchen-item.partially-ready .phase-kitchen-item-head { background: #47a978; }
+.phase-kitchen-item.ready .phase-kitchen-item-head { background: #69747c; }
+.phase-kitchen-table {
+  margin: 0;
+  padding: 8px 7px 6px;
+  border-bottom: 1px solid #aeb4b9;
+  color: #263238;
+  font-size: 12px;
+  text-align: center;
+}
+.phase-kitchen-ticket-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 9px 4px;
+  color: #475569;
+  font-size: 8px;
+}
+.phase-kitchen-ticket-meta strong { color: #64748b; font-size: 8px; }
+.phase-kitchen-ticket-items { padding: 0 8px; }
+.phase-kitchen-ticket-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  min-height: 35px;
+  padding: 7px 1px;
+  border-bottom: 1px solid #d5d8da;
+}
+.phase-kitchen-ticket-item .phase-food-mark { width: 12px; height: 12px; flex-basis: 12px; margin-top: 1px; }
+.phase-kitchen-ticket-item .phase-food-mark::after { width: 4px; height: 4px; inset: 2px; }
+.phase-kitchen-ticket-copy { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; }
+.phase-kitchen-ticket-copy strong { font-size: 10px; line-height: 1.25; }
+.phase-kitchen-ticket-copy small { color: #a94438; font-size: 9px; line-height: 1.2; }
+.phase-kitchen-ticket-item.is-ready .phase-kitchen-ticket-copy strong { color: #7b8186; text-decoration: line-through; }
+.phase-kitchen-item-ready {
+  flex: 0 0 auto;
+  min-height: 24px;
+  padding: 4px 8px;
+  border: 1px solid #bbf7d0;
+  border-radius: 12px;
+  background: #f0fdf4;
+  color: #166534;
+  font-size: 8px;
+  font-weight: 800;
+}
+.phase-kitchen-item-ready:focus-visible { outline: 2px solid #15803d; outline-offset: 2px; }
+.phase-kitchen-item-check { flex: 0 0 auto; color: #15803d; font-size: 8px; font-weight: 900; white-space: nowrap; }
+.phase-kitchen-item-footer { justify-content: center; min-height: 51px; margin: 0; padding: 8px; }
+.phase-kitchen-primary {
+  min-width: 105px;
+  min-height: 32px;
+  padding: 7px 14px;
+  border-radius: 20px;
+  background: #bd3b32;
+  font-size: 9px;
+}
+.phase-kitchen-item.new .phase-kitchen-primary { background: #bd3b32; }
+.phase-kitchen-ready { padding: 7px 14px; border-radius: 20px; background: #e5e7eb; color: #64748b; font-size: 9px; }
+.phase-kitchen-waiting .phase-badge { font-size: 8px; }
+.phase-kitchen-item[hidden] { display: none; }
+
+@media (max-width: 600px) {
+  .app-shell:has(.phase-kitchen-board, .phase-pos-order-page) { padding: 0; }
+  .phone-frame:has(.phase-kitchen-board, .phase-pos-order-page) { width: 100%; height: 100vh; border: 0; border-radius: 0; }
+  .phone-frame:has(.phase-kitchen-board, .phase-pos-order-page) .screen-content { padding-right: 12px; padding-left: 12px; }
+  .phase-kitchen-toolbar { gap: 10px; margin-right: -12px; margin-left: -12px; padding-right: 12px; padding-left: 12px; }
+  .phase-kitchen-brand { min-width: 0; }
+  .phase-kitchen-brand small { display: none; }
+  .phase-kitchen-search { width: auto; flex: 1; }
+  .phase-kitchen-live { font-size: 0; }
+  .phase-kitchen-tabs { margin-right: -12px; margin-left: -12px; padding-right: 12px; padding-left: 12px; }
+  .phase-kitchen-tabs button { padding-right: 11px; padding-left: 11px; }
+  .phase-kitchen-list { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+}
+
+.phone-frame:has(.phase-pos-order-page) .screen-content { background: #fff; }
+.phase-pos-order-page { min-height: 100%; color: #17212b; background: #fff; }
+.phase-kitchen-order-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 66px;
+  margin: 0 -20px;
+  padding: 10px 20px;
+  border-bottom: 1px solid #e3e9e9;
+  background: #fff;
+}
+.phase-kitchen-order-head > button:first-child {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: #eef8f7;
+  color: #0f766e;
+  font-size: 21px;
+}
+.phase-kitchen-order-head > div { flex: 1; min-width: 0; }
+.phase-kitchen-order-head h1 { font-size: 17px; line-height: 1.2; }
+.phase-kitchen-order-head p { margin-top: 3px; color: #64748b; font-size: 9px; }
+.phase-kitchen-order-brand { color: #0f766e; font-size: 11px; font-weight: 800; white-space: nowrap; }
+.phase-kitchen-table-filters {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 12px 0;
+  padding-bottom: 11px;
+  border-bottom: 1px solid #e5e7eb;
+}
+.phase-kitchen-table-filters button {
+  padding: 8px 13px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  background: #fff;
+  color: #334155;
+  font-size: 10px;
+  font-weight: 700;
+}
+.phase-kitchen-table-filters button.active { border-color: #f4c18c; background: #fff1e5; color: #b45309; }
+.phase-kitchen-running-total {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border: 1px solid #82ad8a;
+  border-radius: 13px;
+  background: #e8f3e8;
+  color: #20643b;
+}
+.phase-kitchen-running-total > span { font-size: 20px; font-weight: 800; }
+.phase-kitchen-running-total > div { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: 12px; }
+.phase-kitchen-running-total small { font-size: 11px; }
+.phase-kitchen-running-total strong { font-size: 14px; white-space: nowrap; }
+.phase-kitchen-table-section { margin-top: 16px; }
+.phase-kitchen-table-section h2 { margin-bottom: 10px; color: #b66a36; font-size: 13px; }
+.phase-kitchen-table-section h2 small { margin-left: 6px; padding: 4px 8px; border: 1px solid #e7c7a8; border-radius: 14px; color: #9a6b45; font-size: 8px; font-weight: 500; }
+.phase-kitchen-table-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(105px, 1fr)); gap: 10px; }
+.phase-kitchen-table-card {
+  min-height: 145px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 10px 7px;
+  border: 1px solid #cbd5d1;
+  border-radius: 12px;
+  background: #fff;
+  color: #17212b;
+}
+.phase-kitchen-table-icon { align-self: flex-start; color: #69747c; font-size: 17px; line-height: 1; }
+.phase-kitchen-table-card > strong { margin-top: 3px; font-size: 13px; font-weight: 500; }
+.phase-kitchen-table-card > b { color: #276844; font-size: 11px; }
+.phase-kitchen-table-card > small { color: #758078; font-size: 8px; }
+.phase-kitchen-table-status { margin-top: auto; padding: 4px 9px; border-radius: 14px; background: #f1f3f2; color: #67736b; font-size: 8px; }
+.phase-kitchen-table-card.occupied { border-color: #77a582; background: #edf5ed; }
+.phase-kitchen-table-card.occupied .phase-kitchen-table-icon { color: #286d40; }
+.phase-kitchen-table-card.occupied .phase-kitchen-table-status { background: #d7ead8; color: #286d40; }
+.phase-kitchen-table-card.bill-requested { border-color: #d89c71; background: #fff0e5; }
+.phase-kitchen-table-card.bill-requested .phase-kitchen-table-icon,
+.phase-kitchen-table-card.bill-requested .phase-kitchen-table-status { color: #b45309; }
+.phase-kitchen-table-card.bill-requested .phase-kitchen-table-status { background: #ffe0c9; }
+.phase-pos-menu-page .phase-kitchen-order-head { margin-bottom: 10px; background: #0f766e; color: #fff; }
+.phase-pos-menu-page .phase-kitchen-order-head > button:first-child { background: rgba(255,255,255,.16); color: #fff; }
+.phase-pos-menu-page .phase-kitchen-order-head p { color: #d1fae5; }
+.phase-kitchen-menu-cart { padding: 8px 11px; border-radius: 8px; background: #fff; color: #0f766e; font-size: 10px; font-weight: 800; white-space: nowrap; }
+.phase-kitchen-menu-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  margin: 0 0 10px;
+  padding: 0 11px;
+  border: 1px solid #d6e5e4;
+  border-radius: 9px;
+  background: #f7fbfa;
+  color: #0f766e;
+}
+.phase-kitchen-menu-search > span { font-size: 20px; }
+.phase-kitchen-menu-search input { width: 100%; border: 0; outline: 0; background: transparent; color: #17212b; font: inherit; font-size: 11px; }
+.phase-pos-menu-page .phase-quick-filters { margin-bottom: 10px; }
+.phase-kitchen-menu-layout { display: grid; grid-template-columns: 30% minmax(0, 1fr); gap: 12px; align-items: start; }
+.phase-kitchen-category-list { display: flex; max-height: calc(100vh - 320px); flex-direction: column; gap: 5px; overflow-y: auto; padding-right: 9px; border-right: 1px solid #d9e1e1; }
+.phase-kitchen-category-list button {
+  padding: 10px 9px;
+  border-left: 3px solid transparent;
+  border-radius: 0 9px 9px 0;
+  color: #334155;
+  font-size: 10px;
+  text-align: left;
+}
+.phase-kitchen-category-list button.active { border-left-color: #0f9b8e; background: #e6f5f2; color: #087c71; font-weight: 800; }
+.phase-kitchen-product-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.phase-kitchen-product {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 74px;
+  padding: 9px;
+  border: 0;
+  border-radius: 12px;
+  background: #eef9f8;
+}
+.phase-kitchen-product-mark { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 10px; color: #fff; font-size: 16px; font-weight: 700; }
+.phase-kitchen-product-mark.color-0, .phase-kitchen-product-add.color-0 { background: #4aa95d; }
+.phase-kitchen-product-mark.color-1, .phase-kitchen-product-add.color-1 { background: #149fda; }
+.phase-kitchen-product-mark.color-2, .phase-kitchen-product-add.color-2 { background: #80604f; }
+.phase-kitchen-product-mark.color-3, .phase-kitchen-product-add.color-3 { background: #4353b9; }
+.phase-kitchen-product-mark.color-4, .phase-kitchen-product-add.color-4 { background: #f15b2a; }
+.phase-kitchen-product-mark.color-5, .phase-kitchen-product-add.color-5 { background: #d92768; }
+.phase-kitchen-product-copy { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
+.phase-kitchen-product-copy strong { font-size: 11px; line-height: 1.2; }
+.phase-kitchen-product-copy small { color: #64748b; font-size: 8px; }
+.phase-kitchen-product-copy > b { color: #0f766e; font-size: 10px; }
+.phase-kitchen-product-add { min-width: 62px; display: flex; align-items: center; justify-content: center; gap: 3px; padding: 7px 6px; border-radius: 8px; color: #fff; font-size: 9px; font-weight: 800; white-space: nowrap; }
+.phase-kitchen-product-add span { font-size: 12px; }
+.phase-kitchen-product .phase-qty { gap: 4px; }
+.phase-kitchen-product .phase-qty button { width: 24px; height: 24px; }
+.phase-kitchen-product .phase-qty strong { min-width: 12px; font-size: 10px; text-align: center; }
+.phase-kitchen-product .phase-item-note-label,
+.phase-kitchen-product .phase-item-note-preview { grid-column: 2 / -1; }
+.phase-kitchen-order-dock {
+  position: sticky;
+  bottom: 78px;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px -20px 0;
+  padding: 11px 20px;
+  background: #078f83;
+  color: #fff;
+}
+.phase-kitchen-order-dock > div { display: flex; align-items: center; gap: 12px; }
+.phase-kitchen-order-dock strong { font-size: 11px; }
+.phase-kitchen-order-dock small { font-size: 10px; }
+.phase-kitchen-order-dock button { min-width: 105px; padding: 9px 14px; border-radius: 8px; background: #fff; color: #087c71; font-size: 11px; font-weight: 800; }
+.phase-kitchen-order-dock button:disabled { opacity: .55; cursor: not-allowed; }
+
+@media (max-width: 600px) {
+  .phase-kitchen-order-head { margin-right: -12px; margin-left: -12px; padding-right: 12px; padding-left: 12px; }
+  .phase-kitchen-order-brand { display: none; }
+  .phase-kitchen-table-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .phase-kitchen-table-card { min-height: 128px; }
+  .phase-kitchen-menu-layout { grid-template-columns: 30% minmax(0, 1fr); gap: 8px; }
+  .phase-kitchen-category-list { max-height: calc(100vh - 285px); padding-right: 5px; }
+  .phase-kitchen-category-list button { padding: 9px 5px; font-size: 9px; line-height: 1.25; }
+  .phase-kitchen-product-list { grid-template-columns: minmax(0, 1fr); }
+  .phase-kitchen-product { grid-template-columns: 34px minmax(0, 1fr) auto; gap: 5px; min-height: 64px; padding: 6px; }
+  .phase-kitchen-product-mark { width: 34px; height: 34px; border-radius: 8px; font-size: 14px; }
+  .phase-kitchen-product-add { min-width: 49px; padding: 6px 4px; font-size: 8px; }
+  .phase-kitchen-product .phase-qty { gap: 2px; }
+  .phase-kitchen-product .phase-qty button { width: 21px; height: 23px; }
+  .phase-kitchen-order-dock { margin-right: -12px; margin-left: -12px; padding-right: 12px; padding-left: 12px; }
+  .phase-kitchen-order-dock > div { align-items: flex-start; flex-direction: column; gap: 3px; }
+}

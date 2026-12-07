@@ -15,6 +15,7 @@ $apiNamesArray =array(
 				'getRequestDetails'=>'Get Request Details',
 				'roomServiceRequestSubmit'=>'Submit Room Service Request',
 				'foodOrderRequest'=>'Submit Food Order',
+				'getAttractionsAPI'=>'Get Nearby Attractions',
 				'aiRoomServiceAgent'=>'AI Room Service Agent',
 				'updateRequest'	=>'Update Request',
 				'staffAttendances'	=>'Staff Attendances',

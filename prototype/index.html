@@ -71,9 +71,13 @@
             <div class="form-group">
               <label for="login-role">I am</label>
               <select id="login-role" required>
-                <option value="staff">Staff</option>
-                <option value="hod">Manager</option>
+                <option value="staff">Staff (Room Service)</option>
+                <option value="hod">Manager (Room Service)</option>
                 <option value="hr">HR</option>
+                <option value="fo_manager">FO Manager</option>
+                <option value="captain">Captain</option>
+                <option value="waiter">Waiter</option>
+                <option value="kitchen">Kitchen</option>
               </select>
             </div>
 
@@ -96,12 +100,9 @@
 
             <p id="login-error" class="login-error" role="alert" aria-live="polite"></p>
             <div class="login-hints">
-              <p>
-                Examples:
-                Staff <code>staff</code>/<code>staff</code>,
-                Manager <code>manager</code>/<code>manager</code>,
-                HR <code>hr</code>/<code>hr</code>
-              </p>
+              <p><strong>Prototype demo access</strong> · Choose a role to fill its credentials automatically. You can also enter them manually.</p>
+              <p>Room Service Staff: <code>staff / staff</code> · Room Service Manager: <code>manager / manager</code> · HR: <code>hr / hr</code></p>
+              <p>FO Manager: <code>manager / manager</code> · Captain: <code>captain / captain</code> · Waiter: <code>waiter / waiter</code> · Kitchen: <code>kitchen / kitchen</code></p>
             </div>
           </form>
         </div>
@@ -1593,6 +1594,11 @@
         <button class="card list-item"><div><h4>Contact HR System Support</h4><p>Email: hr.support@1menus.com</p></div><span>›</span></button>
       </section>
 
+      <!-- Phase II restaurant operations (rendered from js/phase2.js) -->
+      <section class="page" id="page-phase2" data-hide-nav="false">
+        <div id="phase2-root"></div>
+      </section>
+
     </div><!-- screen-content -->
 
     <button id="scroll-to-top" type="button" class="scroll-to-top" aria-label="Scroll to top">↑</button>
@@ -1650,6 +1656,7 @@
 <script src="js/task-state.js"></script>
 <script src="js/task-timer.js"></script>
 <script src="js/staff-actions.js"></script>
+<script src="js/phase2.js"></script>
 <script>
   function getTaskIdFromPage() {
     const q = (location.hash.split('?')[1] || '');
