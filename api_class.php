@@ -276,8 +276,45 @@ class api_class
 			}
 		}
 		$arrayName = array($arrayName);
-		$this->APIAccessLogs($arrayName); // log API access with response
-		echo json_encode($arrayName[0]);
+		$logBufferLevel = ob_get_level();
+		ob_start();
+		$unexpectedLogOutput = false;
+		try {
+			$this->APIAccessLogs($arrayName);
+		} catch (Throwable $error) {
+			error_log('API access logging failed (' . get_class($error) . ', code ' . $error->getCode() . ').');
+		}
+		while (ob_get_level() > $logBufferLevel) {
+			$logOutput = ob_get_clean();
+			if (is_string($logOutput) && trim($logOutput) !== '') {
+				$unexpectedLogOutput = true;
+			}
+		}
+		if ($unexpectedLogOutput) {
+			error_log('Unexpected output from API access logging was suppressed.');
+		}
+
+		$jsonOptions = defined('JSON_INVALID_UTF8_SUBSTITUTE') ? JSON_INVALID_UTF8_SUBSTITUTE : 0;
+		$responseJson = json_encode($arrayName[0], $jsonOptions);
+		if ($responseJson === false) {
+			error_log('Unable to encode API response JSON (error ' . json_last_error() . ').');
+			http_response_code(500);
+			$responseJson = '{"status":false,"value":"Unable to encode API response."}';
+		}
+		$responseBufferBaseLevel = isset($GLOBALS['apiResponseBufferBaseLevel'])
+			? (int)$GLOBALS['apiResponseBufferBaseLevel']
+			: ob_get_level();
+		$unexpectedOutput = false;
+		while (ob_get_level() > $responseBufferBaseLevel) {
+			$bufferedOutput = ob_get_clean();
+			if (is_string($bufferedOutput) && trim($bufferedOutput) !== '') {
+				$unexpectedOutput = true;
+			}
+		}
+		if ($unexpectedOutput) {
+			error_log('Unexpected output was suppressed from API response.');
+		}
+		echo $responseJson;
 		exit;
 	}
 	public function getCurldata($url)
@@ -295,9 +332,17 @@ class api_class
 	}
 	public function sendWhatsappMessage($numbers, $template, $dataArray)
 	{
-		$apiKey =  $this->getAPIKeys('SMS_GATEWAY_WHATSAPP_API'); // 'sghwa_f89DtRASSgqNrexBtBbmLUtcnYRV2Z0BitlGUuGH';
-		if ($apiKey === false || trim($apiKey) === '') {
-			return array('status' => false, 'value' => 'SMS Gateway Hub API key is not configured.', 'results' => array());
+		$apiKeys = is_array($this->apiKeys) ? $this->apiKeys : array();
+		$accessToken = isset($apiKeys['META_WHATSAPP_ACCESS_TOKEN']) ? $apiKeys['META_WHATSAPP_ACCESS_TOKEN'] : false;
+		$phoneNumberId = isset($apiKeys['WHATSAPP_PHONE_NUMBER_ID']) ? $apiKeys['WHATSAPP_PHONE_NUMBER_ID'] : false;
+		$graphApiVersion = isset($apiKeys['META_API_VERSION']) ? $apiKeys['META_API_VERSION'] : false;
+		$graphApiVersion = $graphApiVersion === false || $graphApiVersion === '' ? 'v25.0' : $graphApiVersion;
+		if (
+			$accessToken === false || trim($accessToken) === '' ||
+			$phoneNumberId === false || trim($phoneNumberId) === '' ||
+			!preg_match('/^v[0-9]+\.[0-9]+$/', $graphApiVersion)
+		) {
+			return array('status' => false, 'value' => 'Meta WhatsApp Cloud API configuration is missing or invalid.', 'results' => array());
 		}
 		if (!is_string($template) || trim($template) === '') {
 			return array('status' => false, 'value' => 'A WhatsApp template is required.', 'results' => array());
@@ -311,24 +356,32 @@ class api_class
 			return array('status' => false, 'value' => 'At least one phone number is required.', 'results' => array());
 		}
 
-		$templateData = array(
-			'language' => 'en',
-			'variables' => $dataArray,
-		);
+		$templateData = array('language' => 'en_US', 'variables' => $dataArray);
 		if (array_key_exists('variables', $dataArray)) {
 			$templateData['variables'] = $dataArray['variables'];
 			if (isset($dataArray['language'])) {
 				$templateData['language'] = $dataArray['language'];
 			}
-			if (isset($dataArray['header'])) {
-				$templateData['header'] = $dataArray['header'];
-			}
-			if (isset($dataArray['ref'])) {
-				$templateData['ref'] = $dataArray['ref'];
-			}
 		}
 		if (!is_array($templateData['variables']) || !is_string($templateData['language']) || trim($templateData['language']) === '') {
 			return array('status' => false, 'value' => 'Template variables and language must be valid arrays/strings.', 'results' => array());
+		}
+
+		$parameters = array();
+		foreach ($templateData['variables'] as $variable) {
+			if (!is_scalar($variable)) {
+				return array('status' => false, 'value' => 'WhatsApp template variables must be scalar values.', 'results' => array());
+			}
+			$parameters[] = array('type' => 'text', 'text' => (string)$variable);
+		}
+		$templatePayload = array(
+			'name' => trim($template),
+			'language' => array('code' => trim($templateData['language'])),
+		);
+		if (count($parameters) > 0) {
+			$templatePayload['components'] = array(
+				array('type' => 'body', 'parameters' => $parameters),
+			);
 		}
 
 		$results = array();
@@ -341,17 +394,11 @@ class api_class
 			}
 
 			$payload = array(
+				'messaging_product' => 'whatsapp',
 				'to' => ltrim($number, '+'),
-				'template' => trim($template),
-				'language' => $templateData['language'],
-				'variables' => $templateData['variables'],
+				'type' => 'template',
+				'template' => $templatePayload,
 			);
-			if (isset($templateData['header'])) {
-				$payload['header'] = $templateData['header'];
-			}
-			if (isset($templateData['ref'])) {
-				$payload['ref'] = $templateData['ref'];
-			}
 
 			$requestBody = json_encode($payload);
 			if ($requestBody === false) {
@@ -359,7 +406,11 @@ class api_class
 				continue;
 			}
 
-			$ch = curl_init('https://www.smsgatewayhub.com/cpaas/whatsapp/api.ashx?action=send');
+			$ch = curl_init('https://graph.facebook.com/' . $graphApiVersion . '/' . rawurlencode($phoneNumberId) . '/messages');
+			if ($ch === false) {
+				$results[] = array('to' => ltrim($number, '+'), 'status' => false, 'value' => 'Unable to initialize the Meta WhatsApp request.');
+				continue;
+			}
 			curl_setopt_array($ch, array(
 				CURLOPT_POST => true,
 				CURLOPT_POSTFIELDS => $requestBody,
@@ -367,7 +418,7 @@ class api_class
 				CURLOPT_CONNECTTIMEOUT => 10,
 				CURLOPT_TIMEOUT => 30,
 				CURLOPT_HTTPHEADER => array(
-					'Authorization: Bearer ' . $apiKey,
+					'Authorization: Bearer ' . $accessToken,
 					'Content-Type: application/json',
 				),
 			));
@@ -377,7 +428,9 @@ class api_class
 			$httpStatus = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
 			curl_close($ch);
 
-			$sent = $responseBody !== false && $httpStatus >= 200 && $httpStatus < 300;
+			$decodedResponse = is_string($responseBody) ? json_decode($responseBody, true) : null;
+			$sent = $responseBody !== false && $httpStatus >= 200 && $httpStatus < 300 &&
+				isset($decodedResponse['messages'][0]['id']);
 			if ($sent) {
 				$sentCount++;
 			}
@@ -385,7 +438,7 @@ class api_class
 				'to' => $payload['to'],
 				'status' => $sent,
 				'http_status' => $httpStatus,
-				'response' => $responseBody !== false ? $responseBody : $curlError,
+				'response' => $responseBody !== false ? $responseBody : 'WhatsApp API transport error: ' . $curlError,
 			);
 			if ($sent) {
 				$historyId = $this->db->insert(array(

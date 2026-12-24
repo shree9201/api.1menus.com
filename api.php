@@ -27,6 +27,10 @@ if (empty($_REQUEST['action']) && !empty($_SERVER['REQUEST_URI'])) {
 }
 
 $action = isset($_REQUEST['action']) ? $_REQUEST['action'] : "";
+$apiOutputBufferLevel = ob_get_level();
+$GLOBALS['apiResponseBufferBaseLevel'] = $apiOutputBufferLevel;
+ob_start();
+try {
 $responseArray = array();
 $item = new api_class();
 $allowedAction = false;
@@ -74,5 +78,18 @@ if ($allowedAction) {
 	exit;
 } else {
 	echo json_encode(array('status' => false, 'value' => 'your Param are not valid to perform actions', 'action' => $action));
+	exit;
+}
+} catch (Throwable $error) {
+	while (ob_get_level() > $apiOutputBufferLevel) {
+		ob_end_clean();
+	}
+	$failedAction = is_string($action) && preg_match('/^[a-zA-Z0-9_-]+$/', $action) ? $action : 'unknown';
+	error_log('API request failed for action ' . $failedAction . ' (' . get_class($error) . ', code ' . $error->getCode() . ').');
+	if (!headers_sent()) {
+		header('Content-Type: application/json; charset=utf-8');
+		http_response_code(500);
+	}
+	echo json_encode(array('status' => false, 'value' => 'Internal API error.'));
 	exit;
 }
