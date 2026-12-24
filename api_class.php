@@ -88,7 +88,8 @@ class api_class
 		$this->statusList = array('NEW' => 'NEW', 'ACCEPT' => 'ACCEPT', 'ASSIGN' => 'ASSIGN', 'START' => 'START', 'HOLD' => 'HOLD', 'END' => 'END', 'DONE' => 'DONE', 'CLOSE' => 'CLOSE', 'REJECT' => 'REJECT', 'REOPEN' => 'REOPEN');
 		$this->hotelWebsiteThemes = array("HotWebTheme-1" => 'HotWebTheme-1');
 		$this->staffTypes = [['key' => 'FOMGR', 'value' => 'Front Office Manager'], ['key' => 'FOSU', 'value' => 'Front Office Supervisor'], ['key' => 'FO', 'value' => 'Front Office Executive'], ['key' => 'HKMGR', 'value' => 'House Keeping Manager'], ['key' => 'HKSU', 'value' => 'House Keeping Supervisor'], ['key' => 'HK', 'value' => 'House Keeping Executive'], ['key' => 'MTNS', 'value' => 'Maintenance'], ['key' => 'SPA', 'value' => 'Spa'], ['key' => 'WAITER-STAFF', 'value' => 'Waiter/Staff'], ['key' => 'KITCHEN', 'value' => 'Kitchen']];
-		$this->departments = array('EXECUTIVE' => 'EXECUTIVE', "SUPERVISOR" => "SUPERVISOR", 'MANAGER' => 'MANAGER', 'HR' => 'HR');
+		//$this->departments = array('EXECUTIVE' => 'EXECUTIVE', "SUPERVISOR" => "SUPERVISOR", 'MANAGER' => 'MANAGER', 'HR' => 'HR', 'RESTAURANT_MANAGER' => 'RESTAURANT MANAGER', 'CAPTAIN' => 'CAPTAIN', 'WAITER' => 'WAITER', 'KITCHEN' => 'KITCHEN');
+		$this->departments = array('EXECUTIVE' => 'Room Service Executive', "SUPERVISOR" => "Room Service Supervisor", 'MANAGER' => 'Room Service Manager', 'WAITER' => 'Resraurant Waiter/Staff', 'CAPTAIN' => 'Resraurant Captain', 'KITCHEN' => 'Resraurant Kitchen', 'RESTAURANT_MANAGER' => 'Resraurant Manager', 'HR' => 'HR',);
 		$this->reminderTime = array("0" => 'Not Required', "3" => '3 Min', "5" => '5 Min', "10" => '10 Min', "15" => '15 Min', "20" => '20 Min', "30" => '30 Min', "45" => '45 Min', "60" => '60 Min');
 		$this->escalationTime = array("0" => 'Not Required', "3" => '3 Min', "5" => '5 Min', "10" => '10 Min', "15" => '15 Min', "20" => '20 Min', "30" => '30 Min', "45" => '45 Min', "60" => '60 Min');
 		$this->RSFacilities = array("OF" => 'Order Food', "RS" => 'Room Supplies', "HK" => 'Housekeeping', "FD" => 'Front Desk');
@@ -1311,10 +1312,6 @@ class api_class
 	{
 		$onlyIdsArray = array();
 		$id 		= isset($_REQUEST['id']) ? $_REQUEST['id'] : "";
-		// $token 	= isset($_REQUEST['token']) ? $_REQUEST['token'] : "";
-		// $this->APIIsItemPresents('users', $id);
-		// $this->APIIsValidToken($token, $id);
-		//$this->APIIsValidToken($token, $id);
 		$images = $this->getImagesArray();
 		$sql = "select * from category where userId=" . $id . " order by sq ASC";
 		$categoryList = $this->db->select("select * from category where status='YES' and userId=" . $id . " order by sq ASC");
@@ -1360,7 +1357,7 @@ class api_class
 		}
 		$this->APIIsItemPresents('users', $id);
 		$images = $this->getImagesArray();
-		$sql = "select m.*,c.title as categoryName,c.subTitle as categorySubTitle from menu m , category c where m.cid=c.id and m.userId=" . $id . " ";
+		echo $sql = "select m.*,c.title as categoryName,c.subTitle as categorySubTitle from menu m , category c where m.cid=c.id and m.userId=" . $id . " ";
 		if ($categoryId != "") {
 			$sql .= " and c.id=" . $categoryId . " ";
 		}
@@ -1899,6 +1896,7 @@ class api_class
 			} else {
 				$staffInfo = $staffInfo[0];
 				$staffInfo->outletId = $staffInfo->userId;
+				$staffId = $staffInfo->id ? $staffInfo->id : '';
 
 				if ($staffInfo->status == 'NO') {
 					$responseArray =  array('status' => 'false', 'value' => 'Your account has been disabled, please contact to outlet admin');
@@ -1926,7 +1924,16 @@ class api_class
 					}
 					$this->db->update("update staff set online='YES' where id=" . $staffInfo->id);
 					$this->staffAttendance($outletId, $staffInfo->id, 'LOGIN');
-					$responseArray =  array('status' => 'true', 'value' => $staffInfo, 'devices' => $deviceIdList);
+					$permissionTree =  array();
+					$department = $staffInfo->department ? $staffInfo->department : '';
+					$permissionDepartmentAllows = array('WAITER', 'KITCHEN', 'CAPTAIN', 'RESTAURANT_MANAGER');
+					if ($department != '' && in_array($department, $permissionDepartmentAllows, true)) {
+						$permissionTree = $this->getPermissionTree((int)$outletId, $department);
+						if (isset($permissionTree['status']) && $permissionTree['status'] === false) {
+							$this->displayOutputJson($permissionTree);
+						}
+					}
+					$responseArray =  array('status' => 'true', 'value' => $staffInfo, 'devices' => $deviceIdList, 'attendanceStatus' => 'LOGIN', 'permissionTree' => $permissionTree);
 				}
 			}
 			$this->displayOutputJson($responseArray);
@@ -2475,7 +2482,7 @@ class api_class
 			'points' => $this->points,
 			'priority' => $this->priority,
 			'numbersSet' => $this->numbersSet,
-			'numbersSetWith0' => $this->numbersSetWith0
+			'numbersSetWith0' => $this->numbersSetWith0,
 		);
 		$this->displayOutputJson($responseArray);
 	}
@@ -5220,6 +5227,141 @@ class api_class
 			'categoryCount' => count($categories),
 			'categories' => $categories,
 			'attractions' => $attractions
+		));
+	}
+
+	public function getPermissionTree($outletId, $department = '')
+	{
+		if ($outletId <= 0) {
+			return array('status' => false, 'value' => 'Outlet Id is required');
+		}
+		$department = strtoupper(trim((string)$department));
+		$permissions = $this->db->select(
+			"SELECT RoleCode, PermissionCode, IsAllowed FROM outlet_staff_permissions " .
+				"WHERE OutletId=" . (int)$outletId . " ORDER BY Id ASC"
+		);
+		if (!is_array($permissions)) {
+			return array('status' => false, 'value' => 'Unable to retrieve permissions.');
+		}
+
+		$roles = array('KITCHEN', 'WAITER', 'CAPTAIN', 'RESTAURANT_MANAGER');
+		if ($department !== '' && !in_array($department, $roles, true)) {
+			return array('status' => false, 'value' => 'Department is invalid');
+		}
+		$rolesToReturn = $department === '' ? $roles : array($department);
+		$moduleNames = array(
+			'dashboard' => 'Dashboard',
+			'staff' => 'Staff',
+			'tables' => 'Tables',
+			'menu' => 'Menu',
+			'orders' => 'Orders',
+			'kot' => 'Kitchen tickets',
+			'billing' => 'Billing',
+			'feedback' => 'Feedback',
+			'reports' => 'Reports',
+			'settings' => 'Settings'
+		);
+		$permissionNames = array(
+			'dashboard.view' => 'View dashboard',
+			'staff.view' => 'View staff',
+			'staff.create' => 'Add staff',
+			'staff.edit' => 'Edit staff',
+			'staff.deactivate' => 'Deactivate staff',
+			'tables.view_all' => 'View all tables',
+			'tables.view_assigned' => 'View assigned tables',
+			'tables.assign_captain' => 'Assign a captain',
+			'tables.assign_waiter' => 'Assign a waiter',
+			'tables.reassign' => 'Reassign tables',
+			'menu.view' => 'View menu',
+			'menu.create' => 'Create menu items',
+			'menu.edit' => 'Edit menu items',
+			'menu.manage_price' => 'Manage prices',
+			'orders.view' => 'View orders',
+			'orders.create' => 'Create orders',
+			'orders.edit' => 'Edit orders',
+			'orders.cancel' => 'Cancel orders',
+			'orders.cancel_approve' => 'Approve cancellations',
+			'kot.view' => 'View kitchen tickets',
+			'kot.print' => 'Print kitchen tickets',
+			'kot.accept' => 'Accept kitchen tickets',
+			'kot.update_status' => 'Update ticket status',
+			'billing.request' => 'Request a bill',
+			'billing.generate' => 'Generate bills',
+			'billing.finalize' => 'Finalize bills',
+			'billing.print' => 'Print bills',
+			'billing.reprint' => 'Reprint bills',
+			'billing.share_whatsapp' => 'Share bills on WhatsApp',
+			'feedback.generate' => 'Generate feedback links',
+			'feedback.share' => 'Share feedback links',
+			'feedback.view' => 'View feedback',
+			'reports.orders' => 'View order reports',
+			'reports.billing' => 'View billing reports',
+			'settings.printer' => 'Manage printer settings'
+		);
+
+		$permissionsByCode = array();
+		foreach ($permissions as $permission) {
+			$permissionCode = isset($permission->PermissionCode) ? trim($permission->PermissionCode) : '';
+			$roleCode = isset($permission->RoleCode) ? $permission->RoleCode : '';
+			if ($permissionCode === '' || !in_array($roleCode, $roles, true)) {
+				continue;
+			}
+
+			$separator = strpos($permissionCode, '.');
+			$moduleCode = $separator === false ? $permissionCode : substr($permissionCode, 0, $separator);
+			$moduleName = isset($moduleNames[$moduleCode])
+				? $moduleNames[$moduleCode]
+				: ucwords(str_replace('_', ' ', $moduleCode));
+			if (!isset($permissionsByCode[$permissionCode])) {
+				$permissionsByCode[$permissionCode] = array(
+					'moduleCode' => $moduleCode,
+					'moduleName' => $moduleName,
+					'permission' => array(
+						'code' => $permissionCode,
+						'name' => isset($permissionNames[$permissionCode])
+							? $permissionNames[$permissionCode]
+							: ucwords(str_replace(array('.', '_'), ' ', $permissionCode)),
+						'roles' => array_fill_keys($rolesToReturn, false)
+					)
+				);
+			}
+			if (in_array($roleCode, $rolesToReturn, true)) {
+				$permissionsByCode[$permissionCode]['permission']['roles'][$roleCode] = ((int)$permission->IsAllowed === 1);
+			}
+		}
+
+		$treeByModule = array();
+		foreach ($permissionsByCode as $entry) {
+			$moduleCode = $entry['moduleCode'];
+			if (!isset($treeByModule[$moduleCode])) {
+				$treeByModule[$moduleCode] = array(
+					'code' => $moduleCode,
+					'name' => $entry['moduleName'],
+					'permissions' => array()
+				);
+			}
+			$treeByModule[$moduleCode]['permissions'][] = $entry['permission'];
+		}
+
+		return array(
+			'outletId' => (int)$outletId,
+			'permissionTree' => array_values($treeByModule)
+		);
+	}
+	// get tables
+	public function getTables()
+	{
+		$outletId = isset($_REQUEST['outletId']) ? (int)$_REQUEST['outletId'] : 0;
+		if ($outletId <= 0) {
+			$this->displayOutputJson(array('status' => 'false', 'value' => 'Outlet Id is required'));
+		}
+		$sql = "SELECT id,object,tableId as title ,isOrderButton,order_status FROM qrcode WHERE userId=" . $outletId . " AND status='YES' ORDER BY sq ASC, title ASC";
+		$tablesList = $this->db->select($sql);
+		$this->displayOutputJson(array(
+			'status' => 'true',
+			'value' => 'Tables fetched successfully',
+			'count' => is_array($tablesList) ? count($tablesList) : 0,
+			'tablesList' => is_array($tablesList) ? $tablesList : array()
 		));
 	}
 }
