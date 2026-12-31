@@ -333,7 +333,7 @@ class api_class
 	public function sendWhatsappMessage($numbers, $template, $dataArray)
 	{
 		$apiKeys = is_array($this->apiKeys) ? $this->apiKeys : array();
-		$accessToken = isset($apiKeys['META_WHATSAPP_ACCESS_TOKEN']) ? $apiKeys['META_WHATSAPP_ACCESS_TOKEN'] : false;
+		$accessToken = isset($apiKeys['META_WHATSAPP_ACCESS_TOKEN_PERMONANT']) ? $apiKeys['META_WHATSAPP_ACCESS_TOKEN_PERMONANT'] : false;
 		$phoneNumberId = isset($apiKeys['WHATSAPP_PHONE_NUMBER_ID']) ? $apiKeys['WHATSAPP_PHONE_NUMBER_ID'] : false;
 		$graphApiVersion = isset($apiKeys['META_API_VERSION']) ? $apiKeys['META_API_VERSION'] : false;
 		$graphApiVersion = $graphApiVersion === false || $graphApiVersion === '' ? 'v25.0' : $graphApiVersion;
@@ -356,7 +356,7 @@ class api_class
 			return array('status' => false, 'value' => 'At least one phone number is required.', 'results' => array());
 		}
 
-		$templateData = array('language' => 'en_US', 'variables' => $dataArray);
+		$templateData = array('language' => 'en', 'variables' => $dataArray);
 		if (array_key_exists('variables', $dataArray)) {
 			$templateData['variables'] = $dataArray['variables'];
 			if (isset($dataArray['language'])) {
@@ -405,6 +405,8 @@ class api_class
 				$results[] = array('to' => $number, 'status' => false, 'value' => 'Unable to encode WhatsApp message data.');
 				continue;
 			}
+
+
 
 			$ch = curl_init('https://graph.facebook.com/' . $graphApiVersion . '/' . rawurlencode($phoneNumberId) . '/messages');
 			if ($ch === false) {
@@ -4427,25 +4429,29 @@ class api_class
 	public function validateGuestBooking($userId = "", $roomId = "", $guestMobile = "", $return = false)
 	{
 		$outletId = isset($_REQUEST['outletId']) ? trim((string)$_REQUEST['outletId']) : '';
-		$roomId = isset($_REQUEST['roomId']) ? trim((string)$_REQUEST['roomId']) : '';
+		$roomId = isset($_REQUEST['roomId']) ? trim((string)$_REQUEST['roomId']) : $roomId;
 		$mobileNumber = isset($_REQUEST['mobileNumber']) ? trim((string)$_REQUEST['mobileNumber']) : '';
 		if ($userId !== '') {
 			$outletId = $userId;
-		}
-		if ($roomId !== '') {
-			$roomId = $roomId;
 		}
 		if ($guestMobile !== '') {
 			$mobileNumber = $guestMobile;
 		}
 		if ($outletId === '' || !ctype_digit($outletId) || $roomId === '' || $mobileNumber === '') {
-
 			$responseArray = array('status' => false, 'guestValidation' => false, 'value' => 'Missing or invalid required parameters: outletId, roomId, and mobileNumber are required.');
+			if ($return) {
+				return $responseArray;
+			}
+			$this->displayOutputJson($responseArray);
 		}
 
 		$bookingInfo = $this->db->select("SELECT * FROM room_booking WHERE userId=" . (int)$outletId . " AND roomId='" . addslashes($roomId) . "' AND mobile='" . addslashes($mobileNumber) . "' ORDER BY checkin DESC, id DESC");
 		if (!is_array($bookingInfo) || count($bookingInfo) === 0) {
 			$responseArray = array('status' => false, 'guestValidation' => false, 'bookingStatus' => 'NOT_FOUND', 'value' => 'No booking found for the provided room and mobile number.');
+			if ($return) {
+				return $responseArray;
+			}
+			$this->displayOutputJson($responseArray);
 		}
 
 		$currentTime = time();
@@ -4483,28 +4489,27 @@ class api_class
 				$message = 'Hello, ' . $guestName . '. Welcome to Room #' . $roomNumber . '. We hope you have a pleasant stay with us.';
 			}
 			$responseArray = array('status' => true, 'guestValidation' => true, 'bookingStatus' => 'CHECKED_IN', 'value' => $message, 'bookingInfo' => $checkedInBooking);
-		}
-
-		if ($latestBooking === null) {
+		} elseif ($latestBooking === null) {
 			$responseArray = array('status' => false, 'guestValidation' => false, 'bookingStatus' => 'NOT_FOUND', 'value' => 'No active booking found for the provided details.');
-		}
-
-		if (!isset($latestBooking->status) || strtoupper($latestBooking->status) !== 'YES') {
-			$bookingStatus = 'INACTIVE';
-			$message = 'This booking is inactive. Please contact the hotel front desk.';
 		} else {
-			$checkinTime = isset($latestBooking->checkin) ? strtotime($latestBooking->checkin) : false;
-			$checkoutTime = isset($latestBooking->checkout) ? strtotime($latestBooking->checkout) : false;
-			if ($checkinTime === false || $checkoutTime === false || $checkoutTime < $checkinTime) {
-				$bookingStatus = 'INVALID_DATES';
-				$message = 'The booking dates are incomplete or invalid. Please contact the hotel front desk.';
-			} elseif ($currentTime < $checkinTime) {
-				$bookingStatus = 'NOT_CHECKED_IN';
-				$message = 'Your check-in time has not started yet.';
+			if (!isset($latestBooking->status) || strtoupper($latestBooking->status) !== 'YES') {
+				$bookingStatus = 'INACTIVE';
+				$message = 'This booking is inactive. Please contact the hotel front desk.';
 			} else {
-				$bookingStatus = 'CHECKED_OUT';
-				$message = 'This booking has checked out. Please contact the hotel front desk if you need assistance.';
+				$checkinTime = isset($latestBooking->checkin) ? strtotime($latestBooking->checkin) : false;
+				$checkoutTime = isset($latestBooking->checkout) ? strtotime($latestBooking->checkout) : false;
+				if ($checkinTime === false || $checkoutTime === false || $checkoutTime < $checkinTime) {
+					$bookingStatus = 'INVALID_DATES';
+					$message = 'The booking dates are incomplete or invalid. Please contact the hotel front desk.';
+				} elseif ($currentTime < $checkinTime) {
+					$bookingStatus = 'NOT_CHECKED_IN';
+					$message = 'Your check-in time has not started yet.';
+				} else {
+					$bookingStatus = 'CHECKED_OUT';
+					$message = 'This booking has checked out. Please contact the hotel front desk if you need assistance.';
+				}
 			}
+			$responseArray = array('status' => false, 'guestValidation' => false, 'bookingStatus' => $bookingStatus, 'value' => $message, 'bookingInfo' => $latestBooking);
 		}
 
 		if ($return) {
@@ -5037,7 +5042,6 @@ class api_class
 		$guestName = isset($_REQUEST['guestName']) && is_scalar($_REQUEST['guestName']) ? trim((string)$_REQUEST['guestName']) : '';
 		$guestMobile = isset($_REQUEST['guestMobile']) && is_scalar($_REQUEST['guestMobile']) ? trim((string)$_REQUEST['guestMobile']) : '';
 		$items = isset($_REQUEST['items']) ? $_REQUEST['items'] : null;
-
 		if ((int)$outletId <= 0 || $username === '' || $roomNumber === '' || (int)$serviceId <= 0 || $guestName === '' || $guestMobile === '' || !is_array($items) || count($items) === 0) {
 			$this->displayOutputJson(array('status' => false, 'value' => 'outletId, username, tableNo, guestName, guestMobile, a valid serviceId, and at least one item are required.'));
 		}
@@ -5050,7 +5054,6 @@ class api_class
 		if ($this->db->selectCount("select count(*) as count from users where id=" . (int)$outletId . " and username='" . $escapedUsername . "'") == 0) {
 			$this->displayOutputJson(array('status' => false, 'value' => 'The username does not match the outlet.'));
 		}
-
 		$serviceRows = $this->db->select("SELECT id, title FROM room_service_my_service WHERE id=" . (int)$serviceId . " AND userId=" . (int)$outletId . " AND status='YES' LIMIT 1");
 		if (!is_array($serviceRows) || count($serviceRows) === 0) {
 			$this->displayOutputJson(array('status' => false, 'value' => 'The selected room service is not available for this outlet.'));
