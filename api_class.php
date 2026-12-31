@@ -88,7 +88,8 @@ class api_class
 		$this->statusList = array('NEW' => 'NEW', 'ACCEPT' => 'ACCEPT', 'ASSIGN' => 'ASSIGN', 'START' => 'START', 'HOLD' => 'HOLD', 'END' => 'END', 'DONE' => 'DONE', 'CLOSE' => 'CLOSE', 'REJECT' => 'REJECT', 'REOPEN' => 'REOPEN');
 		$this->hotelWebsiteThemes = array("HotWebTheme-1" => 'HotWebTheme-1');
 		$this->staffTypes = [['key' => 'FOMGR', 'value' => 'Front Office Manager'], ['key' => 'FOSU', 'value' => 'Front Office Supervisor'], ['key' => 'FO', 'value' => 'Front Office Executive'], ['key' => 'HKMGR', 'value' => 'House Keeping Manager'], ['key' => 'HKSU', 'value' => 'House Keeping Supervisor'], ['key' => 'HK', 'value' => 'House Keeping Executive'], ['key' => 'MTNS', 'value' => 'Maintenance'], ['key' => 'SPA', 'value' => 'Spa'], ['key' => 'WAITER-STAFF', 'value' => 'Waiter/Staff'], ['key' => 'KITCHEN', 'value' => 'Kitchen']];
-		$this->departments = array('EXECUTIVE' => 'EXECUTIVE', "SUPERVISOR" => "SUPERVISOR", 'MANAGER' => 'MANAGER', 'HR' => 'HR');
+		//$this->departments = array('EXECUTIVE' => 'EXECUTIVE', "SUPERVISOR" => "SUPERVISOR", 'MANAGER' => 'MANAGER', 'HR' => 'HR', 'RESTAURANT_MANAGER' => 'RESTAURANT MANAGER', 'CAPTAIN' => 'CAPTAIN', 'WAITER' => 'WAITER', 'KITCHEN' => 'KITCHEN');
+		$this->departments = array('EXECUTIVE' => 'Room Service Executive', "SUPERVISOR" => "Room Service Supervisor", 'MANAGER' => 'Room Service Manager', 'WAITER' => 'Resraurant Waiter/Staff', 'CAPTAIN' => 'Resraurant Captain', 'KITCHEN' => 'Resraurant Kitchen', 'RESTAURANT_MANAGER' => 'Resraurant Manager', 'HR' => 'HR',);
 		$this->reminderTime = array("0" => 'Not Required', "3" => '3 Min', "5" => '5 Min', "10" => '10 Min', "15" => '15 Min', "20" => '20 Min', "30" => '30 Min', "45" => '45 Min', "60" => '60 Min');
 		$this->escalationTime = array("0" => 'Not Required', "3" => '3 Min', "5" => '5 Min', "10" => '10 Min', "15" => '15 Min', "20" => '20 Min', "30" => '30 Min', "45" => '45 Min', "60" => '60 Min');
 		$this->RSFacilities = array("OF" => 'Order Food', "RS" => 'Room Supplies', "HK" => 'Housekeeping', "FD" => 'Front Desk');
@@ -275,8 +276,45 @@ class api_class
 			}
 		}
 		$arrayName = array($arrayName);
-		$this->APIAccessLogs($arrayName); // log API access with response
-		echo json_encode($arrayName[0]);
+		$logBufferLevel = ob_get_level();
+		ob_start();
+		$unexpectedLogOutput = false;
+		try {
+			$this->APIAccessLogs($arrayName);
+		} catch (Throwable $error) {
+			error_log('API access logging failed (' . get_class($error) . ', code ' . $error->getCode() . ').');
+		}
+		while (ob_get_level() > $logBufferLevel) {
+			$logOutput = ob_get_clean();
+			if (is_string($logOutput) && trim($logOutput) !== '') {
+				$unexpectedLogOutput = true;
+			}
+		}
+		if ($unexpectedLogOutput) {
+			error_log('Unexpected output from API access logging was suppressed.');
+		}
+
+		$jsonOptions = defined('JSON_INVALID_UTF8_SUBSTITUTE') ? JSON_INVALID_UTF8_SUBSTITUTE : 0;
+		$responseJson = json_encode($arrayName[0], $jsonOptions);
+		if ($responseJson === false) {
+			error_log('Unable to encode API response JSON (error ' . json_last_error() . ').');
+			http_response_code(500);
+			$responseJson = '{"status":false,"value":"Unable to encode API response."}';
+		}
+		$responseBufferBaseLevel = isset($GLOBALS['apiResponseBufferBaseLevel'])
+			? (int)$GLOBALS['apiResponseBufferBaseLevel']
+			: ob_get_level();
+		$unexpectedOutput = false;
+		while (ob_get_level() > $responseBufferBaseLevel) {
+			$bufferedOutput = ob_get_clean();
+			if (is_string($bufferedOutput) && trim($bufferedOutput) !== '') {
+				$unexpectedOutput = true;
+			}
+		}
+		if ($unexpectedOutput) {
+			error_log('Unexpected output was suppressed from API response.');
+		}
+		echo $responseJson;
 		exit;
 	}
 	public function getCurldata($url)
@@ -294,9 +332,17 @@ class api_class
 	}
 	public function sendWhatsappMessage($numbers, $template, $dataArray)
 	{
-		$apiKey =  $this->getAPIKeys('SMS_GATEWAY_WHATSAPP_API'); // 'sghwa_f89DtRASSgqNrexBtBbmLUtcnYRV2Z0BitlGUuGH';
-		if ($apiKey === false || trim($apiKey) === '') {
-			return array('status' => false, 'value' => 'SMS Gateway Hub API key is not configured.', 'results' => array());
+		$apiKeys = is_array($this->apiKeys) ? $this->apiKeys : array();
+		$accessToken = isset($apiKeys['META_WHATSAPP_ACCESS_TOKEN_PERMONANT']) ? $apiKeys['META_WHATSAPP_ACCESS_TOKEN_PERMONANT'] : false;
+		$phoneNumberId = isset($apiKeys['WHATSAPP_PHONE_NUMBER_ID']) ? $apiKeys['WHATSAPP_PHONE_NUMBER_ID'] : false;
+		$graphApiVersion = isset($apiKeys['META_API_VERSION']) ? $apiKeys['META_API_VERSION'] : false;
+		$graphApiVersion = $graphApiVersion === false || $graphApiVersion === '' ? 'v25.0' : $graphApiVersion;
+		if (
+			$accessToken === false || trim($accessToken) === '' ||
+			$phoneNumberId === false || trim($phoneNumberId) === '' ||
+			!preg_match('/^v[0-9]+\.[0-9]+$/', $graphApiVersion)
+		) {
+			return array('status' => false, 'value' => 'Meta WhatsApp Cloud API configuration is missing or invalid.', 'results' => array());
 		}
 		if (!is_string($template) || trim($template) === '') {
 			return array('status' => false, 'value' => 'A WhatsApp template is required.', 'results' => array());
@@ -310,24 +356,32 @@ class api_class
 			return array('status' => false, 'value' => 'At least one phone number is required.', 'results' => array());
 		}
 
-		$templateData = array(
-			'language' => 'en',
-			'variables' => $dataArray,
-		);
+		$templateData = array('language' => 'en', 'variables' => $dataArray);
 		if (array_key_exists('variables', $dataArray)) {
 			$templateData['variables'] = $dataArray['variables'];
 			if (isset($dataArray['language'])) {
 				$templateData['language'] = $dataArray['language'];
 			}
-			if (isset($dataArray['header'])) {
-				$templateData['header'] = $dataArray['header'];
-			}
-			if (isset($dataArray['ref'])) {
-				$templateData['ref'] = $dataArray['ref'];
-			}
 		}
 		if (!is_array($templateData['variables']) || !is_string($templateData['language']) || trim($templateData['language']) === '') {
 			return array('status' => false, 'value' => 'Template variables and language must be valid arrays/strings.', 'results' => array());
+		}
+
+		$parameters = array();
+		foreach ($templateData['variables'] as $variable) {
+			if (!is_scalar($variable)) {
+				return array('status' => false, 'value' => 'WhatsApp template variables must be scalar values.', 'results' => array());
+			}
+			$parameters[] = array('type' => 'text', 'text' => (string)$variable);
+		}
+		$templatePayload = array(
+			'name' => trim($template),
+			'language' => array('code' => trim($templateData['language'])),
+		);
+		if (count($parameters) > 0) {
+			$templatePayload['components'] = array(
+				array('type' => 'body', 'parameters' => $parameters),
+			);
 		}
 
 		$results = array();
@@ -340,17 +394,11 @@ class api_class
 			}
 
 			$payload = array(
+				'messaging_product' => 'whatsapp',
 				'to' => ltrim($number, '+'),
-				'template' => trim($template),
-				'language' => $templateData['language'],
-				'variables' => $templateData['variables'],
+				'type' => 'template',
+				'template' => $templatePayload,
 			);
-			if (isset($templateData['header'])) {
-				$payload['header'] = $templateData['header'];
-			}
-			if (isset($templateData['ref'])) {
-				$payload['ref'] = $templateData['ref'];
-			}
 
 			$requestBody = json_encode($payload);
 			if ($requestBody === false) {
@@ -358,7 +406,13 @@ class api_class
 				continue;
 			}
 
-			$ch = curl_init('https://www.smsgatewayhub.com/cpaas/whatsapp/api.ashx?action=send');
+
+
+			$ch = curl_init('https://graph.facebook.com/' . $graphApiVersion . '/' . rawurlencode($phoneNumberId) . '/messages');
+			if ($ch === false) {
+				$results[] = array('to' => ltrim($number, '+'), 'status' => false, 'value' => 'Unable to initialize the Meta WhatsApp request.');
+				continue;
+			}
 			curl_setopt_array($ch, array(
 				CURLOPT_POST => true,
 				CURLOPT_POSTFIELDS => $requestBody,
@@ -366,7 +420,7 @@ class api_class
 				CURLOPT_CONNECTTIMEOUT => 10,
 				CURLOPT_TIMEOUT => 30,
 				CURLOPT_HTTPHEADER => array(
-					'Authorization: Bearer ' . $apiKey,
+					'Authorization: Bearer ' . $accessToken,
 					'Content-Type: application/json',
 				),
 			));
@@ -376,7 +430,9 @@ class api_class
 			$httpStatus = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
 			curl_close($ch);
 
-			$sent = $responseBody !== false && $httpStatus >= 200 && $httpStatus < 300;
+			$decodedResponse = is_string($responseBody) ? json_decode($responseBody, true) : null;
+			$sent = $responseBody !== false && $httpStatus >= 200 && $httpStatus < 300 &&
+				isset($decodedResponse['messages'][0]['id']);
 			if ($sent) {
 				$sentCount++;
 			}
@@ -384,7 +440,7 @@ class api_class
 				'to' => $payload['to'],
 				'status' => $sent,
 				'http_status' => $httpStatus,
-				'response' => $responseBody !== false ? $responseBody : $curlError,
+				'response' => $responseBody !== false ? $responseBody : 'WhatsApp API transport error: ' . $curlError,
 			);
 			if ($sent) {
 				$historyId = $this->db->insert(array(
@@ -1311,10 +1367,6 @@ class api_class
 	{
 		$onlyIdsArray = array();
 		$id 		= isset($_REQUEST['id']) ? $_REQUEST['id'] : "";
-		// $token 	= isset($_REQUEST['token']) ? $_REQUEST['token'] : "";
-		// $this->APIIsItemPresents('users', $id);
-		// $this->APIIsValidToken($token, $id);
-		//$this->APIIsValidToken($token, $id);
 		$images = $this->getImagesArray();
 		$sql = "select * from category where userId=" . $id . " order by sq ASC";
 		$categoryList = $this->db->select("select * from category where status='YES' and userId=" . $id . " order by sq ASC");
@@ -1360,7 +1412,7 @@ class api_class
 		}
 		$this->APIIsItemPresents('users', $id);
 		$images = $this->getImagesArray();
-		$sql = "select m.*,c.title as categoryName,c.subTitle as categorySubTitle from menu m , category c where m.cid=c.id and m.userId=" . $id . " ";
+		echo $sql = "select m.*,c.title as categoryName,c.subTitle as categorySubTitle from menu m , category c where m.cid=c.id and m.userId=" . $id . " ";
 		if ($categoryId != "") {
 			$sql .= " and c.id=" . $categoryId . " ";
 		}
@@ -1899,6 +1951,7 @@ class api_class
 			} else {
 				$staffInfo = $staffInfo[0];
 				$staffInfo->outletId = $staffInfo->userId;
+				$staffId = $staffInfo->id ? $staffInfo->id : '';
 
 				if ($staffInfo->status == 'NO') {
 					$responseArray =  array('status' => 'false', 'value' => 'Your account has been disabled, please contact to outlet admin');
@@ -1926,7 +1979,16 @@ class api_class
 					}
 					$this->db->update("update staff set online='YES' where id=" . $staffInfo->id);
 					$this->staffAttendance($outletId, $staffInfo->id, 'LOGIN');
-					$responseArray =  array('status' => 'true', 'value' => $staffInfo, 'devices' => $deviceIdList);
+					$permissionTree =  array();
+					$department = $staffInfo->department ? $staffInfo->department : '';
+					$permissionDepartmentAllows = array('WAITER', 'KITCHEN', 'CAPTAIN', 'RESTAURANT_MANAGER');
+					if ($department != '' && in_array($department, $permissionDepartmentAllows, true)) {
+						$permissionTree = $this->getPermissionTree((int)$outletId, $department);
+						if (isset($permissionTree['status']) && $permissionTree['status'] === false) {
+							$this->displayOutputJson($permissionTree);
+						}
+					}
+					$responseArray =  array('status' => 'true', 'value' => $staffInfo, 'devices' => $deviceIdList, 'attendanceStatus' => 'LOGIN', 'permissionTree' => $permissionTree);
 				}
 			}
 			$this->displayOutputJson($responseArray);
@@ -2475,7 +2537,7 @@ class api_class
 			'points' => $this->points,
 			'priority' => $this->priority,
 			'numbersSet' => $this->numbersSet,
-			'numbersSetWith0' => $this->numbersSetWith0
+			'numbersSetWith0' => $this->numbersSetWith0,
 		);
 		$this->displayOutputJson($responseArray);
 	}
@@ -4367,25 +4429,29 @@ class api_class
 	public function validateGuestBooking($userId = "", $roomId = "", $guestMobile = "", $return = false)
 	{
 		$outletId = isset($_REQUEST['outletId']) ? trim((string)$_REQUEST['outletId']) : '';
-		$roomId = isset($_REQUEST['roomId']) ? trim((string)$_REQUEST['roomId']) : '';
+		$roomId = isset($_REQUEST['roomId']) ? trim((string)$_REQUEST['roomId']) : $roomId;
 		$mobileNumber = isset($_REQUEST['mobileNumber']) ? trim((string)$_REQUEST['mobileNumber']) : '';
 		if ($userId !== '') {
 			$outletId = $userId;
-		}
-		if ($roomId !== '') {
-			$roomId = $roomId;
 		}
 		if ($guestMobile !== '') {
 			$mobileNumber = $guestMobile;
 		}
 		if ($outletId === '' || !ctype_digit($outletId) || $roomId === '' || $mobileNumber === '') {
-
 			$responseArray = array('status' => false, 'guestValidation' => false, 'value' => 'Missing or invalid required parameters: outletId, roomId, and mobileNumber are required.');
+			if ($return) {
+				return $responseArray;
+			}
+			$this->displayOutputJson($responseArray);
 		}
 
 		$bookingInfo = $this->db->select("SELECT * FROM room_booking WHERE userId=" . (int)$outletId . " AND roomId='" . addslashes($roomId) . "' AND mobile='" . addslashes($mobileNumber) . "' ORDER BY checkin DESC, id DESC");
 		if (!is_array($bookingInfo) || count($bookingInfo) === 0) {
 			$responseArray = array('status' => false, 'guestValidation' => false, 'bookingStatus' => 'NOT_FOUND', 'value' => 'No booking found for the provided room and mobile number.');
+			if ($return) {
+				return $responseArray;
+			}
+			$this->displayOutputJson($responseArray);
 		}
 
 		$currentTime = time();
@@ -4423,28 +4489,27 @@ class api_class
 				$message = 'Hello, ' . $guestName . '. Welcome to Room #' . $roomNumber . '. We hope you have a pleasant stay with us.';
 			}
 			$responseArray = array('status' => true, 'guestValidation' => true, 'bookingStatus' => 'CHECKED_IN', 'value' => $message, 'bookingInfo' => $checkedInBooking);
-		}
-
-		if ($latestBooking === null) {
+		} elseif ($latestBooking === null) {
 			$responseArray = array('status' => false, 'guestValidation' => false, 'bookingStatus' => 'NOT_FOUND', 'value' => 'No active booking found for the provided details.');
-		}
-
-		if (!isset($latestBooking->status) || strtoupper($latestBooking->status) !== 'YES') {
-			$bookingStatus = 'INACTIVE';
-			$message = 'This booking is inactive. Please contact the hotel front desk.';
 		} else {
-			$checkinTime = isset($latestBooking->checkin) ? strtotime($latestBooking->checkin) : false;
-			$checkoutTime = isset($latestBooking->checkout) ? strtotime($latestBooking->checkout) : false;
-			if ($checkinTime === false || $checkoutTime === false || $checkoutTime < $checkinTime) {
-				$bookingStatus = 'INVALID_DATES';
-				$message = 'The booking dates are incomplete or invalid. Please contact the hotel front desk.';
-			} elseif ($currentTime < $checkinTime) {
-				$bookingStatus = 'NOT_CHECKED_IN';
-				$message = 'Your check-in time has not started yet.';
+			if (!isset($latestBooking->status) || strtoupper($latestBooking->status) !== 'YES') {
+				$bookingStatus = 'INACTIVE';
+				$message = 'This booking is inactive. Please contact the hotel front desk.';
 			} else {
-				$bookingStatus = 'CHECKED_OUT';
-				$message = 'This booking has checked out. Please contact the hotel front desk if you need assistance.';
+				$checkinTime = isset($latestBooking->checkin) ? strtotime($latestBooking->checkin) : false;
+				$checkoutTime = isset($latestBooking->checkout) ? strtotime($latestBooking->checkout) : false;
+				if ($checkinTime === false || $checkoutTime === false || $checkoutTime < $checkinTime) {
+					$bookingStatus = 'INVALID_DATES';
+					$message = 'The booking dates are incomplete or invalid. Please contact the hotel front desk.';
+				} elseif ($currentTime < $checkinTime) {
+					$bookingStatus = 'NOT_CHECKED_IN';
+					$message = 'Your check-in time has not started yet.';
+				} else {
+					$bookingStatus = 'CHECKED_OUT';
+					$message = 'This booking has checked out. Please contact the hotel front desk if you need assistance.';
+				}
 			}
+			$responseArray = array('status' => false, 'guestValidation' => false, 'bookingStatus' => $bookingStatus, 'value' => $message, 'bookingInfo' => $latestBooking);
 		}
 
 		if ($return) {
@@ -4977,7 +5042,6 @@ class api_class
 		$guestName = isset($_REQUEST['guestName']) && is_scalar($_REQUEST['guestName']) ? trim((string)$_REQUEST['guestName']) : '';
 		$guestMobile = isset($_REQUEST['guestMobile']) && is_scalar($_REQUEST['guestMobile']) ? trim((string)$_REQUEST['guestMobile']) : '';
 		$items = isset($_REQUEST['items']) ? $_REQUEST['items'] : null;
-
 		if ((int)$outletId <= 0 || $username === '' || $roomNumber === '' || (int)$serviceId <= 0 || $guestName === '' || $guestMobile === '' || !is_array($items) || count($items) === 0) {
 			$this->displayOutputJson(array('status' => false, 'value' => 'outletId, username, tableNo, guestName, guestMobile, a valid serviceId, and at least one item are required.'));
 		}
@@ -4990,7 +5054,6 @@ class api_class
 		if ($this->db->selectCount("select count(*) as count from users where id=" . (int)$outletId . " and username='" . $escapedUsername . "'") == 0) {
 			$this->displayOutputJson(array('status' => false, 'value' => 'The username does not match the outlet.'));
 		}
-
 		$serviceRows = $this->db->select("SELECT id, title FROM room_service_my_service WHERE id=" . (int)$serviceId . " AND userId=" . (int)$outletId . " AND status='YES' LIMIT 1");
 		if (!is_array($serviceRows) || count($serviceRows) === 0) {
 			$this->displayOutputJson(array('status' => false, 'value' => 'The selected room service is not available for this outlet.'));
@@ -5220,6 +5283,141 @@ class api_class
 			'categoryCount' => count($categories),
 			'categories' => $categories,
 			'attractions' => $attractions
+		));
+	}
+
+	public function getPermissionTree($outletId, $department = '')
+	{
+		if ($outletId <= 0) {
+			return array('status' => false, 'value' => 'Outlet Id is required');
+		}
+		$department = strtoupper(trim((string)$department));
+		$permissions = $this->db->select(
+			"SELECT RoleCode, PermissionCode, IsAllowed FROM outlet_staff_permissions " .
+				"WHERE OutletId=" . (int)$outletId . " ORDER BY Id ASC"
+		);
+		if (!is_array($permissions)) {
+			return array('status' => false, 'value' => 'Unable to retrieve permissions.');
+		}
+
+		$roles = array('KITCHEN', 'WAITER', 'CAPTAIN', 'RESTAURANT_MANAGER');
+		if ($department !== '' && !in_array($department, $roles, true)) {
+			return array('status' => false, 'value' => 'Department is invalid');
+		}
+		$rolesToReturn = $department === '' ? $roles : array($department);
+		$moduleNames = array(
+			'dashboard' => 'Dashboard',
+			'staff' => 'Staff',
+			'tables' => 'Tables',
+			'menu' => 'Menu',
+			'orders' => 'Orders',
+			'kot' => 'Kitchen tickets',
+			'billing' => 'Billing',
+			'feedback' => 'Feedback',
+			'reports' => 'Reports',
+			'settings' => 'Settings'
+		);
+		$permissionNames = array(
+			'dashboard.view' => 'View dashboard',
+			'staff.view' => 'View staff',
+			'staff.create' => 'Add staff',
+			'staff.edit' => 'Edit staff',
+			'staff.deactivate' => 'Deactivate staff',
+			'tables.view_all' => 'View all tables',
+			'tables.view_assigned' => 'View assigned tables',
+			'tables.assign_captain' => 'Assign a captain',
+			'tables.assign_waiter' => 'Assign a waiter',
+			'tables.reassign' => 'Reassign tables',
+			'menu.view' => 'View menu',
+			'menu.create' => 'Create menu items',
+			'menu.edit' => 'Edit menu items',
+			'menu.manage_price' => 'Manage prices',
+			'orders.view' => 'View orders',
+			'orders.create' => 'Create orders',
+			'orders.edit' => 'Edit orders',
+			'orders.cancel' => 'Cancel orders',
+			'orders.cancel_approve' => 'Approve cancellations',
+			'kot.view' => 'View kitchen tickets',
+			'kot.print' => 'Print kitchen tickets',
+			'kot.accept' => 'Accept kitchen tickets',
+			'kot.update_status' => 'Update ticket status',
+			'billing.request' => 'Request a bill',
+			'billing.generate' => 'Generate bills',
+			'billing.finalize' => 'Finalize bills',
+			'billing.print' => 'Print bills',
+			'billing.reprint' => 'Reprint bills',
+			'billing.share_whatsapp' => 'Share bills on WhatsApp',
+			'feedback.generate' => 'Generate feedback links',
+			'feedback.share' => 'Share feedback links',
+			'feedback.view' => 'View feedback',
+			'reports.orders' => 'View order reports',
+			'reports.billing' => 'View billing reports',
+			'settings.printer' => 'Manage printer settings'
+		);
+
+		$permissionsByCode = array();
+		foreach ($permissions as $permission) {
+			$permissionCode = isset($permission->PermissionCode) ? trim($permission->PermissionCode) : '';
+			$roleCode = isset($permission->RoleCode) ? $permission->RoleCode : '';
+			if ($permissionCode === '' || !in_array($roleCode, $roles, true)) {
+				continue;
+			}
+
+			$separator = strpos($permissionCode, '.');
+			$moduleCode = $separator === false ? $permissionCode : substr($permissionCode, 0, $separator);
+			$moduleName = isset($moduleNames[$moduleCode])
+				? $moduleNames[$moduleCode]
+				: ucwords(str_replace('_', ' ', $moduleCode));
+			if (!isset($permissionsByCode[$permissionCode])) {
+				$permissionsByCode[$permissionCode] = array(
+					'moduleCode' => $moduleCode,
+					'moduleName' => $moduleName,
+					'permission' => array(
+						'code' => $permissionCode,
+						'name' => isset($permissionNames[$permissionCode])
+							? $permissionNames[$permissionCode]
+							: ucwords(str_replace(array('.', '_'), ' ', $permissionCode)),
+						'roles' => array_fill_keys($rolesToReturn, false)
+					)
+				);
+			}
+			if (in_array($roleCode, $rolesToReturn, true)) {
+				$permissionsByCode[$permissionCode]['permission']['roles'][$roleCode] = ((int)$permission->IsAllowed === 1);
+			}
+		}
+
+		$treeByModule = array();
+		foreach ($permissionsByCode as $entry) {
+			$moduleCode = $entry['moduleCode'];
+			if (!isset($treeByModule[$moduleCode])) {
+				$treeByModule[$moduleCode] = array(
+					'code' => $moduleCode,
+					'name' => $entry['moduleName'],
+					'permissions' => array()
+				);
+			}
+			$treeByModule[$moduleCode]['permissions'][] = $entry['permission'];
+		}
+
+		return array(
+			'outletId' => (int)$outletId,
+			'permissionTree' => array_values($treeByModule)
+		);
+	}
+	// get tables
+	public function getTables()
+	{
+		$outletId = isset($_REQUEST['outletId']) ? (int)$_REQUEST['outletId'] : 0;
+		if ($outletId <= 0) {
+			$this->displayOutputJson(array('status' => 'false', 'value' => 'Outlet Id is required'));
+		}
+		$sql = "SELECT id,object,tableId as title ,isOrderButton,order_status FROM qrcode WHERE userId=" . $outletId . " AND status='YES' ORDER BY sq ASC, title ASC";
+		$tablesList = $this->db->select($sql);
+		$this->displayOutputJson(array(
+			'status' => 'true',
+			'value' => 'Tables fetched successfully',
+			'count' => is_array($tablesList) ? count($tablesList) : 0,
+			'tablesList' => is_array($tablesList) ? $tablesList : array()
 		));
 	}
 }
