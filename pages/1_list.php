@@ -27,6 +27,7 @@ $apiNamesArray = array(
 	"getActivityList" => 'Get Activity List',
 	"getCategory" => 'Menu Get Category',
 	"getItems" => 'Menu Get Items',
+	"getTables" => 'Menu Get Tables',
 	'logout'	=> 'Logout',
 );
 $keys = array_keys($apiNamesArray);

@@ -5411,8 +5411,58 @@ class api_class
 		if ($outletId <= 0) {
 			$this->displayOutputJson(array('status' => 'false', 'value' => 'Outlet Id is required'));
 		}
-		$sql = "SELECT id,object,tableId as title ,isOrderButton,order_status FROM qrcode WHERE userId=" . $outletId . " AND status='YES' ORDER BY sq ASC, title ASC";
-		$tablesList = $this->db->select($sql);
+
+		$staffId = 0;
+		if (array_key_exists('staffId', $_REQUEST)) {
+			if (!is_int($_REQUEST['staffId']) && !is_string($_REQUEST['staffId'])) {
+				$this->displayOutputJson(array('status' => 'false', 'value' => 'Staff Id must be zero or a positive integer'));
+			}
+			$staffId = filter_var($_REQUEST['staffId'], FILTER_VALIDATE_INT, array('options' => array('min_range' => 0)));
+			if ($staffId === false) {
+				$this->displayOutputJson(array('status' => 'false', 'value' => 'Staff Id must be zero or a positive integer'));
+			}
+		}
+
+		$tablesList = null;
+		if ($staffId > 0) {
+			$staffRows = $this->db->select(
+				"SELECT assignedAssets FROM staff WHERE id=" . $staffId . " AND userId=" . $outletId . " AND status='YES'"
+			);
+			if (!is_array($staffRows) || count($staffRows) === 0) {
+				$this->displayOutputJson(array('status' => 'false', 'value' => 'Staff ID is invalid or inactive for this outlet'));
+			}
+
+			$storedAssets = isset($staffRows[0]->assignedAssets) ? $staffRows[0]->assignedAssets : '';
+			if ($storedAssets === null || $storedAssets === '') {
+				$validatedAssetIds = array();
+			} else {
+				$validatedAssetIds = array();
+				foreach (explode(',', $storedAssets) as $assetToken) {
+					if (!preg_match('/^(?:table|room):([1-9][0-9]*)$/i', trim($assetToken), $matches)) {
+						error_log('Invalid assignedAssets entry for staff ID ' . $staffId);
+						$this->displayOutputJson(array('status' => 'false', 'value' => 'Invalid assignedAssets format for this staff member'));
+					}
+					$validatedId = filter_var($matches[1], FILTER_VALIDATE_INT, array('options' => array('min_range' => 1)));
+					if ($validatedId === false) {
+						$this->displayOutputJson(array('status' => 'false', 'value' => 'Invalid QR code ID in staff assignedAssets'));
+					}
+					$validatedAssetIds[$validatedId] = $validatedId;
+				}
+			}
+
+			if (count($validatedAssetIds) === 0) {
+				$tablesList = array();
+			} else {
+				$sql = "SELECT id,object,tableId as title ,isOrderButton,order_status FROM qrcode WHERE userId=" . $outletId .
+					" AND status='YES' AND id IN (" . implode(',', array_values($validatedAssetIds)) . ") ORDER BY sq ASC, title ASC";
+				$tablesList = $this->db->select($sql);
+			}
+		} else {
+			$sql = "SELECT id,object,tableId as title ,isOrderButton,order_status FROM qrcode WHERE userId=" . $outletId .
+				" AND status='YES' ORDER BY sq ASC, title ASC";
+			$tablesList = $this->db->select($sql);
+		}
+
 		$this->displayOutputJson(array(
 			'status' => 'true',
 			'value' => 'Tables fetched successfully',
